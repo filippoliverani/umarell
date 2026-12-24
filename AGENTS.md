@@ -1,0 +1,23 @@
+# Umarell
+
+## Gate
+
+- `bundle exec rake` (specs and RuboCop): `0 failures` and `no offenses detected`.
+- `bundle exec reek .`: read the printed line, `0 total warnings`. Give reek the path: without one it reads standard input in a non-interactive shell and reports nothing.
+- `bundle exec exe/umarell` exits 0. CI runs it.
+
+Reek runs on its defaults, with no `.reek.yml` and no `:reek:` comments. When it warns, change the shape of the code.
+
+## Code
+
+- Everything umarell knows about a bundled tool is one `Umarell::Tool` row in `lib/umarell/cli.rb`. A tool's JSON is parsed by one function in `lib/umarell/parsers.rb`, tested against a recorded fixture in `spec/fixtures/`.
+- Commands run without a shell: pass `Process.spawn` and `Open3` an argument list, never a command string, so a target with spaces or metacharacters stays literal.
+- `spec/umarell/cli_spec.rb` runs the real `TOOLS` table with `Umarell::Command.new` stubbed and a real `Umarell::Request`. Add cases there instead of specs for `Tool` or `Request`.
+- Run `git add -N` on a new file before `gem build`: the gemspec packages `git ls-files`.
+- A new gem dependency needs the maintainer's approval.
+- Pin GitHub Actions by commit SHA, with the version in a comment.
+
+## Release
+
+- A change users can observe gets a line in `CHANGELOG.md` under a `## [x.y.z] - date` heading.
+- The maintainer releases by hand. Do not tag, push or publish.
