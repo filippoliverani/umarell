@@ -1,0 +1,37 @@
+---
+const { label, command } = Astro.props;
+---
+<div class="install">
+  <p>{label}</p>
+  <div class="install-line">
+    <pre><code>{command}</code></pre>
+    <button type="button" disabled>Copy</button>
+  </div>
+  <p class="visually-hidden" role="status"></p>
+</div>
+
+<script>
+  if (navigator.clipboard) {
+    for (const install of document.querySelectorAll(".install")) {
+      const button = install.querySelector("button");
+      const status = install.querySelector("[role=status]");
+      let timer;
+      button.disabled = false;
+      button.addEventListener("click", async () => {
+        let result = "Copied";
+        try {
+          await navigator.clipboard.writeText(install.querySelector("code").textContent);
+        } catch {
+          result = "Not copied";
+        }
+        button.textContent = result;
+        status.textContent = result;
+        clearTimeout(timer);
+        timer = setTimeout(() => {
+          button.textContent = "Copy";
+          status.textContent = "";
+        }, 2000);
+      });
+    }
+  }
+</script>

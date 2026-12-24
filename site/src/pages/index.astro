@@ -1,0 +1,180 @@
+---
+import { Picture, getImage } from "astro:assets";
+import Install from "../components/Install.astro";
+import { bundleExec, ci, gemfile, install, options, requirements, sample, tools, usage, wikipedia } from "../../facts.mjs";
+import { html } from "../../inline.mjs";
+import "../styles/site.css";
+import regular from "../fonts/titillium-web-latin-400-normal.woff2?url";
+import semibold from "../fonts/titillium-web-latin-600-normal.woff2?url";
+import picture from "../../../assets/umarell.jpg";
+import ruby from "../assets/umarell-icon.png";
+
+const icon = await getImage({ src: ruby, width: 64, height: 64, format: "png" });
+const card = await getImage({ src: picture, width: 1200, height: 630, fit: "cover", format: "jpeg" });
+const cardUrl = new URL(card.src, Astro.site).href;
+const title = "Umarell: five Ruby static code analyzers, one command";
+const description = "Umarell runs five Ruby static code analyzers with one command: bundler-audit, brakeman, rubocop, erb_lint and reek. It exits 1 when any reports a problem.";
+const pictureAlt = "An old man in a flat cap and a trench coat stands under a Bologna portico, hands clasped behind his back, watching builders on scaffolding assemble a giant red ruby behind an orange safety fence.";
+const github = "https://github.com/filippoliverani/umarell";
+const rubygems = "https://rubygems.org/gems/umarell";
+const structuredData = {
+  "@context": "https://schema.org",
+  "@graph": [
+    { "@type": "WebSite", name: "Umarell", url: Astro.site },
+    {
+      "@type": "SoftwareApplication",
+      name: "Umarell",
+      description,
+      url: Astro.site,
+      image: cardUrl,
+      applicationCategory: "DeveloperApplication",
+      license: "https://opensource.org/licenses/MIT",
+      offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
+      author: { "@type": "Person", name: "Filippo Liverani" },
+      sameAs: [github, rubygems],
+    },
+  ],
+};
+const help = [usage, ...options.map((line) => "  " + line)].join("\n");
+const checks = [
+  ["Security", [
+    ["bundler-audit", "Gems in `Gemfile.lock` with known vulnerabilities"],
+    ["brakeman", "Security holes in a Rails application"],
+  ]],
+  ["Style", [
+    ["rubocop", "Style offenses in Ruby files"],
+    ["erb-lint", "The same in ERB templates"],
+  ]],
+  ["Design", [["reek", "Code smells"]]],
+];
+---
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={Astro.site} />
+    <meta property="og:type" content="website" />
+    <meta property="og:site_name" content="Umarell" />
+    <meta property="og:url" content={Astro.site} />
+    <meta property="og:title" content={title} />
+    <meta property="og:description" content={description} />
+    <meta property="og:image" content={cardUrl} />
+    <meta property="og:image:width" content="1200" />
+    <meta property="og:image:height" content="630" />
+    <meta property="og:image:alt" content={pictureAlt} />
+    <meta name="twitter:card" content="summary_large_image" />
+    <link rel="icon" type="image/png" href={icon.src} />
+    <link rel="preload" as="font" type="font/woff2" href={regular} crossorigin />
+    <link rel="preload" as="font" type="font/woff2" href={semibold} crossorigin />
+    <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
+  </head>
+  <body>
+    <main>
+      <div class="hero">
+        <div class="wrap">
+          <div class="hero-text">
+            <h1>Five opinions on your Ruby code, from one command.</h1>
+            <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your Ruby project. It runs five static code analyzers and prints what each of them found.</p>
+            <Install label="Install the gem:" command={install} />
+            <p>Then run <code>umarell</code> in your project's folder.</p>
+            <p><a href={github}>Source on GitHub</a></p>
+          </div>
+          <Picture src={picture} formats={["avif", "webp"]} widths={[640, 960, 1280, 1600]} sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)" alt={pictureAlt} loading="eager" fetchpriority="high" />
+        </div>
+      </div>
+
+      <section>
+        <div class="wrap split">
+          <div class="prose">
+            <h2>What a run prints</h2>
+            <p>Umarell runs the tools one after another. Each one prints its own report between a header line and a footer line. The last lines say which tools failed and which were skipped.</p>
+            <p>This run has <code>-m</code>, so it checks one changed file. bundler-audit and brakeman analyze whole projects, so they are skipped.</p>
+          </div>
+          <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("~~~~~~~ [Umarell]") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <div class="prose">
+            <h2>Five tools, one gem</h2>
+            <p>Installing umarell installs all five. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules.</p>
+          </div>
+          <table>
+            <caption class="visually-hidden">The five tools umarell runs and what each one reports</caption>
+            <thead>
+              <tr><th scope="col">Checks</th><th scope="col">Tool</th><th scope="col">Reports</th></tr>
+            </thead>
+            {checks.map(([group, rows]) => (
+              <tbody>
+                {rows.map(([name, reports], index) => (
+                  <tr>
+                    {index === 0 && <th scope="rowgroup" rowspan={rows.length}>{group}</th>}
+                    <td set:html={html(tools[name])} />
+                    <td set:html={html(reports)} />
+                  </tr>
+                ))}
+              </tbody>
+            ))}
+          </table>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2>On your machine and in CI</h2>
+          <div class="split">
+            <p>In a Gemfile:</p>
+            <pre tabindex="0"><code>{gemfile}</code></pre>
+          </div>
+          <div class="split">
+            <p>Then, from the project's root directory:</p>
+            <pre><code>{bundleExec}</code></pre>
+          </div>
+          <div class="split">
+            <div class="prose">
+              <p><code>-m</code> checks only the files you changed, as git reports them. <code>-a</code> lets rubocop and erb_lint fix what they can. Without <code>-a</code>, umarell changes no file.</p>
+              <p><code>--format json</code> prints one JSON document with the file, line, rule and message of each offense, for a coding agent or a script to read.</p>
+            </div>
+            <pre tabindex="0"><code>{help}</code></pre>
+          </div>
+          <div class="split">
+            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem, fails or is not installed. With GitHub Actions, add these steps after the checkout:</p>
+            <pre tabindex="0"><code>{ci}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap columns">
+          <div class="prose">
+            <h2>What it needs</h2>
+            <ul>
+              {requirements.map((item) => <li set:html={html(item.join(": "))} />)}
+            </ul>
+          </div>
+          <div class="prose">
+            <h2>What is an umarell?</h2>
+            <p>Umarell is a word from Bologna for the retired men who spend their days watching roadworks, hands clasped behind their back, giving advice nobody asked for. <a href={wikipedia}>Wikipedia tells the rest.</a></p>
+          </div>
+        </div>
+      </section>
+
+      <section class="close">
+        <div class="wrap prose">
+          <h2>Go on, have a look.</h2>
+          <Install label="Install the gem:" command={install} />
+          <p class="links"><a href={github}>Source on GitHub</a> <a href={rubygems}>umarell on RubyGems</a></p>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <div class="wrap">
+        <p>MIT. Made by Filippo Liverani. <a href={github}>Source on GitHub</a>.</p>
+      </div>
+    </footer>
+  </body>
+</html>
