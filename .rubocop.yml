@@ -1,0 +1,20 @@
+plugins:
+  - rubocop-performance
+  - rubocop-rake
+  - rubocop-rspec
+
+AllCops:
+  NewCops: enable
+
+Naming/RescuedExceptionsVariableName:
+  PreferredName: error
+
+RSpec/DescribeClass:
+  Exclude:
+    - spec/umarell/executable_spec.rb
+
+RSpec/ExampleLength:
+  Enabled: false
+
+RSpec/MultipleExpectations:
+  Enabled: false

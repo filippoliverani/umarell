@@ -13,4 +13,11 @@ RSpec.configure do |config|
   end
 
   config.shared_context_metadata_behavior = :apply_to_host_groups
+
+  # RSpec does not rescue SystemExit: an example that exits would end the run early and green
+  config.around do |example|
+    example.run
+  rescue SystemExit => error
+    raise "unexpected exit with status #{error.status}"
+  end
 end

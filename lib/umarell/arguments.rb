@@ -1,72 +1,79 @@
 # frozen_string_literal: true
 
+require 'open3'
 require 'optparse'
+
+require_relative 'request'
+require_relative 'version'
 
 module Umarell
   # The class responsible of parsing command line arguments
   class Arguments
-    attr_reader :autofix, :target
-
-    alias autofix? autofix
-
     DEFAULT_TARGET = './'
-    MODIFIED_FILES_TARGET = '`git ls-files -mo --exclude-standard %s`'
+    # Unstaged and untracked files, then staged ones, without vendored gems
+    LIST_MODIFIED_FILES = [
+      %w[git ls-files -z -mo --exclude-standard -- :(exclude,glob)**/vendor/bundle/**],
+      %w[git diff --cached --name-only -z --relative -- :(exclude,glob)**/vendor/bundle/**]
+    ].freeze
+    BANNER = 'Usage: umarell [options] [target]'
+    FORMATS = %i[text json].freeze
+    OPTIONS = [
+      ['-a', '--autofix', 'Autofix violations (if supported)'],
+      ['-m', '--modified', 'Run on modified files'],
+      ['-q', '--quiet', 'Print only failing tools and the summary'],
+      ['-f', '--format FORMAT', FORMATS, 'Output format: text (default) or json']
+    ].freeze
 
     def initialize
-      @autofix = false
-      @modified = false
-      @target = DEFAULT_TARGET
+      @options = {}
     end
 
-    # Parse command line arguments
+    # Parse command line arguments into the request they describe
     def parse
       parse_options
-      parse_target
+      request(ARGV.pop || DEFAULT_TARGET)
     end
 
     private
 
     def parse_options
-      OptionParser.new do |opts|
-        opts.banner = 'Usage: umarell [options] [target]'
-        on_autofix(opts)
-        on_modified(opts)
-        on_version(opts)
-      end.parse!
-    rescue OptionParser::InvalidOption => e
-      exit_with_message("#{e.message}, see 'umarell --help'", 1)
+      parser.parse!(into: @options)
+    rescue OptionParser::ParseError => error
+      abort "umarell: #{error.message}, see 'umarell --help'"
     end
 
-    def parse_target
-      last_argument = ARGV.pop || DEFAULT_TARGET
-      @target = if @modified
-                  MODIFIED_FILES_TARGET % last_argument
-                else
-                  last_argument
-                end
+    def parser
+      options = OPTIONS + [['-v', '--version', 'Show version', method(:show_version)]]
+      options.each_with_object(OptionParser.new(BANNER)) { |option, parser| parser.on(*option) }
     end
 
-    def on_autofix(opts)
-      opts.on('-a', '--autofix', 'Autofix violations (if supported)') do
-        @autofix = true
-      end
+    def show_version(_value)
+      puts "umarell: #{VERSION}"
+      exit
     end
 
-    def on_modified(opts)
-      opts.on('-m', '--modified', 'Run on modified files') do
-        @modified = true
-      end
+    def request(target)
+      return Request.for(DEFAULT_TARGET, files: modified_files(target), **@options) if @options[:modified]
+      return Request.for(DEFAULT_TARGET, files: [target], **@options) if File.file?(target)
+
+      Request.for(target, **@options)
     end
 
-    def on_version(opts)
-      opts.on_tail('-v', '--version', 'Show version') do
-        exit_with_message(VERSION)
-      end
+    def modified_files(target)
+      paths = list_modified(target).split("\0").uniq.map { |path| path.force_encoding(Encoding::UTF_8) }
+      paths.select { |path| File.file?(path) }
     end
 
-    def exit_with_message(message, code = 0)
-      puts "umarell: #{message}"
-      exit code
+    def list_modified(target)
+      LIST_MODIFIED_FILES.map { |command| capture(command, target) }.join
+    end
+
+    # In bytes: a file name can be invalid text in the current locale
+    def capture(command, target)
+      output, status = Open3.capture2(*command, target, binmode: true)
+      abort 'umarell: cannot list modified files' unless status.success?
+
+      output
     end
   end
 end

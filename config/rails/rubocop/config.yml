@@ -1,0 +1,5 @@
+inherit_from: ../../ruby/rubocop/config.yml
+
+plugins:
+  - rubocop-rails
+  - rubocop-rspec_rails

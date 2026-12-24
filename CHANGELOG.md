@@ -1,0 +1,40 @@
+# Changelog
+
+## [2.0.0] - 2026-12-23
+
+### Breaking
+
+- Requires Ruby 3.3 or newer.
+- `umarell` no longer rewrites files unless `-a` is given. Earlier versions passed `-a` to rubocop and erb_lint on every run.
+- Exits with status 1 when a tool reports offenses, fails, or is not installed. Earlier versions always exited 0.
+- fasterer is no longer run and is no longer a dependency.
+- Brakeman runs only on projects with an `app` folder. Elsewhere umarell prints that it was skipped.
+- With `-m` or a file target, bundler-audit and brakeman are skipped, because they analyze whole projects, and the other tools receive only the files they support.
+- A project without a RuboCop configuration is analyzed with umarell's: rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder, with new cops enabled and `error` as the name of a rescued exception. A project with its own configuration is analyzed as before.
+- Requires rubocop 1.72.1, rubocop-performance 1.24, rubocop-rails 2.30, rubocop-rake 0.7 and rubocop-rspec 3.5 or newer, the first releases that load as RuboCop plugins.
+- rubocop and reek run with `--force-exclusion`: a file their configuration excludes is skipped even when it is passed explicitly.
+- Runs `erb_lint` instead of the deprecated `erblint` executable; erb_lint 0.7.0 or newer is required.
+- Umarell's own lines are no longer coloured when the output is not a terminal or when `NO_COLOR` is set.
+
+### Added
+
+- `--format json` prints one JSON document with the offenses of every tool (`tool`, `file`, `line`, `rule`, `message`) and each tool's status.
+- `--quiet` prints only the output of failing tools.
+- A summary line per tool at the end of every run.
+- Gems installed under `vendor/bundle`, where `ruby/setup-ruby` puts them with `bundler-cache: true`, are left out of what rubocop, reek and erb_lint analyze.
+
+### Changed
+
+- The gem no longer ships the README image.
+- Umarell's own errors, such as an invalid option, go to standard error.
+
+### Fixed
+
+- Targets with spaces or shell metacharacters are passed to the tools as they are; commands no longer go through a shell. A file whose name starts with `-` is not read as an option.
+- `-m` with nothing modified prints `no modified files` instead of analyzing the whole project, and deleted files are no longer passed to the tools.
+- `-m` also picks files whose changes are staged.
+- `-m` outside a git repository exits with an error.
+- `--autofix=yes` prints an option error instead of a backtrace.
+- A project with no ERB templates no longer makes erb_lint report an error.
+
+[2.0.0]: https://github.com/filippoliverani/umarell/compare/v1.5.0...v2.0.0

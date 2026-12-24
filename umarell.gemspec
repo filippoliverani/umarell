@@ -1,36 +1,42 @@
 # frozen_string_literal: true
 
-require './lib/umarell/version'
+require_relative 'lib/umarell/version'
 
 Gem::Specification.new do |s|
   s.name = 'umarell'
   s.version = Umarell::VERSION
   s.platform = Gem::Platform::RUBY
-  s.required_ruby_version = '>= 3.0.0'
+  s.required_ruby_version = '>= 3.3'
   s.authors = ['Filippo Liverani']
-  s.description = 'All in one Ruby static code analyzer'
+  s.description = 'Umarell runs bundler-audit, brakeman, rubocop, erb_lint and reek on a Ruby project with one ' \
+                  'command, each with its own configuration, and exits non-zero when one of them reports a problem.'
 
   s.email = '1382917+filippoliverani@users.noreply.github.com'
-  s.files = `git ls-files assets exe lib LICENSE.txt README.md`.split($RS)
+  s.files = `git ls-files exe lib config LICENSE.txt README.md CHANGELOG.md`.split("\n")
   s.bindir = 'exe'
   s.executables = ['umarell']
   s.require_path = 'lib'
   s.extra_rdoc_files = ['LICENSE.txt', 'README.md']
   s.homepage = 'https://github.com/filippoliverani/umarell'
   s.licenses = ['MIT']
+  s.metadata = {
+    'bug_tracker_uri' => 'https://github.com/filippoliverani/umarell/issues',
+    'changelog_uri' => 'https://github.com/filippoliverani/umarell/blob/main/CHANGELOG.md',
+    'rubygems_mfa_required' => 'true',
+    'source_code_uri' => 'https://github.com/filippoliverani/umarell'
+  }
   s.summary = 'All in one Ruby static code analyzer'
 
-  s.add_runtime_dependency('brakeman', '>= 5.0')
-  s.add_runtime_dependency('bundler-audit', '>= 0.9')
-  s.add_runtime_dependency('erb_lint', '>= 0.5.0')
-  s.add_runtime_dependency('fasterer', '>= 0.10')
-  s.add_runtime_dependency('reek', '>= 6.0')
-  s.add_runtime_dependency('rubocop', '>= 1.60')
-  s.add_runtime_dependency('rubocop-performance', '>= 1.10')
-  s.add_runtime_dependency('rubocop-rails', '>= 2.10')
-  s.add_runtime_dependency('rubocop-rake', '>= 0.6')
-  s.add_runtime_dependency('rubocop-rspec', '>= 2.0')
-
-  s.add_development_dependency('rake', '>= 13.0')
-  s.add_development_dependency('rspec', '>= 3.0')
+  s.add_dependency('brakeman', '>= 5.0')
+  s.add_dependency('bundler-audit', '>= 0.9')
+  s.add_dependency('erb_lint', '>= 0.7.0')
+  s.add_dependency('reek', '>= 6.0')
+  s.add_dependency('rubocop', '>= 1.72.1')
+  s.add_dependency('rubocop-capybara', '>= 2.22')
+  s.add_dependency('rubocop-factory_bot', '>= 2.27')
+  s.add_dependency('rubocop-performance', '>= 1.24')
+  s.add_dependency('rubocop-rails', '>= 2.30')
+  s.add_dependency('rubocop-rake', '>= 0.7')
+  s.add_dependency('rubocop-rspec', '>= 3.5')
+  s.add_dependency('rubocop-rspec_rails', '>= 2.31')
 end
