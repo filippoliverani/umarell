@@ -1,6 +1,6 @@
 # Changelog
 
-## [3.1.0] - 2026-12-27
+## [4.0.0] - 2026-12-27
 
 ### Added
 
@@ -97,5 +97,6 @@
 - `--autofix=yes` prints an option error instead of a backtrace.
 - A project with no ERB templates no longer makes erb_lint report an error.
 
+[4.0.0]: https://github.com/filippoliverani/umarell/compare/v3.0.0...v4.0.0
 [3.0.0]: https://github.com/filippoliverani/umarell/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/filippoliverani/umarell/compare/v1.5.0...v2.0.0

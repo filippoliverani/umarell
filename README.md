@@ -40,7 +40,7 @@ Or install it globally and run `umarell`:
 gem install umarell
 ```
 
-Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
+Upgrading from 3.x? In version 4.0.0 a tool that passed prints nothing unless you add `--verbose`, the summary is a table, and `umarell coverage` fails on a stale report. Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
 
 ## Requirements
 

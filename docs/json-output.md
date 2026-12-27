@@ -4,7 +4,7 @@
 
 ```json
 {
-  "version": "3.0.0",
+  "version": "4.0.0",
   "tools": [
     { "name": "bundler-audit", "status": "skipped" },
     { "name": "brakeman", "status": "skipped" },
@@ -34,7 +34,7 @@
 * `seconds` is the time the tool took, rounded to one decimal. A skipped tool has none, and the document does not say why it was skipped: a text run does.
 * `output` is what a failed tool printed, and is there only when the tool has no offense to list. When the project has no `Gemfile.lock`, bundler-audit prints nothing in this format, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
 
-When `-m` or `--changed` finds no files, umarell exits 0 and both lists are empty: `{"version":"3.0.0","tools":[],"offenses":[]}`.
+When `-m` or `--changed` finds no files, umarell exits 0 and both lists are empty: `{"version":"4.0.0","tools":[],"offenses":[]}`.
 
 When umarell stops before any tool starts, for example on an invalid option or a target that does not exist, it prints its message to standard error and no document.
 
