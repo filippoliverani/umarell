@@ -11,10 +11,15 @@
 - `--verbose` prints the output of passing tools.
 - `--format github` prints one GitHub Actions annotation per finding, so the findings show on the pull request's diff. [GitHub annotations](docs/github-annotations.md) describes it.
 - `FORCE_COLOR=1` colours umarell's lines when the output is not a terminal, as in a GitHub Actions log. `NO_COLOR` still wins.
+- `cassettes` checks the VCR cassettes of the project: the YAML files git does not ignore that have an `http_interactions` key. It lists a credential header or request URI parameter recorded without a `<PLACEHOLDER>`, a recorded `Set-Cookie`, a response with status 0 and a cassette with no interactions. It is advisory.
+- `escapes` lists the suppressions the selected files add since the base: a `rubocop:disable`, `rubocop:todo`, `:reek:`, `:nocov:`, `simplecov:disable`, `shellcheck disable=`, `hadolint ignore=`, `zizmor: ignore`, `erblint:disable` or `trufflehog:ignore` comment, lines added to `.rubocop_todo.yml`, `config/brakeman.ignore` or `.bundler-audit.yml`, and a Qlty limit raised or removed in `.umarell.yml`. It is advisory, and runs with `-m`, `--changed` or targets. With `--strict` it fails when git finds no base, as `smells` does.
 
 ### Changed
 
 - A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
+- `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
+- A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
+- An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.
 - ctrl-c stops a run with `umarell: interrupted` and exit status 130. It printed a Ruby backtrace.
 - A mistyped option is reported on one line. The suggestion was on a second line, before the pointer to the help.
 

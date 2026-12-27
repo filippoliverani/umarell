@@ -58,11 +58,11 @@ Undercover finished in 0.0168s
 When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
 
 * `0`: every changed line that can run was run, or nothing changed.
-* `1`: a changed line was not run, or there is no `coverage/coverage.json`.
+* `1`: a changed line was not run, there is no `coverage/coverage.json`, or the report is older than a changed Ruby file.
 
 By default undercover leaves out the files under `test`, `spec`, `db`, `config` and `vendor`.
 
-A report older than the sources proves nothing. Undercover warns about it and still exits 0, so run the specs again after every edit.
+A report older than the sources proves nothing. When a changed `*.rb`, `*.rake` or `*.ru` file, or a `Rakefile`, was modified after the report was written, umarell fails before undercover runs and names the file: `umarell: coverage/coverage.json is older than lib/tally.rb: run the specs again`. With paths it looks only at those files. It compares modification times, so in CI run the specs and the check in the same job: a checkout writes every file anew, and a report restored from another job is older than all of them.
 
 While undercover runs, umarell stages new files, because undercover reads only what git tracks, and it puts the index back afterwards. If the process is killed before that, `git reset` unstages them.
 

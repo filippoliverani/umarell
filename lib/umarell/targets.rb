@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'changes'
+require_relative 'config'
 require_relative 'git'
 require_relative 'spec_map'
 
@@ -22,6 +23,9 @@ module Umarell
     SHEBANG = '^#!.*[/ ](ba)?sh( |$)'
     DOCKERFILES = 'Dockerfile*'
     WORKFLOWS = '.github/workflows/*.{yml,yaml}'
+    # The key every VCR cassette starts with, for git grep and for Ruby
+    CASSETTE = '^http_interactions:'
+    YAML_FILES = %w[*.yml *.yaml].freeze
 
     module_function
 
@@ -44,11 +48,45 @@ module Umarell
     end
 
     # The selected files, in the paths git and Qlty name them with
-    def smell_sources(request)
+    def selected(request)
       return Target.none('runs only on selected files') if request.whole_project?
-      return Target.none('no .qlty/qlty.toml') unless File.file?(File.join(request.project, '.qlty/qlty.toml'))
 
       Target.of(relative(request.files).select { |path| File.file?(path) })
+    end
+
+    # The selected files, and .umarell.yml when the selection deleted it
+    def suppressions(request)
+      target = selected(request)
+      request.limits_deleted? ? Target.of([*target.paths, Config::FILE]) : target
+    end
+
+    def smell_sources(request)
+      configured = File.file?(File.join(request.project, '.qlty/qlty.toml'))
+      return Target.none('no .qlty/qlty.toml') unless request.whole_project? || configured
+
+      selected(request)
+    end
+
+    # The cassettes among the selected files, or every one git does not ignore
+    def cassettes(request)
+      whole = request.whole_project?
+      paths = whole ? recorded_cassettes(request.project) : request.files.select { |path| cassette?(path) }
+      Target.of(paths, empty: 'no cassettes')
+    end
+
+    # Two searches, because --untracked adds new files and leaves out a tracked one that matches an ignore pattern
+    def recorded_cassettes(project)
+      [[], ['--untracked']].flat_map { |scope| grep_cassettes(project, *scope) }.uniq.sort
+    end
+
+    # -G overrides the pattern type the user's git configuration can set
+    def grep_cassettes(project, *scope)
+      Git.grep('-G', *scope, '-e', CASSETTE, '--', *YAML_FILES, Changes::WITHOUT_VENDORED_GEMS, chdir: project)
+    end
+
+    def cassette?(path)
+      YAML_FILES.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_DOTMATCH) } && File.file?(path) &&
+        File.foreach(path, mode: 'rb').any? { |line| line.match?(CASSETTE) }
     end
 
     # Without paths undercover takes every change since the base

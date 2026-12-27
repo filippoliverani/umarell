@@ -3,7 +3,7 @@
 `--format github` prints each finding as a GitHub Actions [workflow command](https://docs.github.com/en/actions/reference/workflows-and-actions/workflow-commands), which GitHub shows as an annotation on the pull request's diff. For the run in [Sample output](../README.md#sample-output) it prints this:
 
 ```
-~~~~~~~ [Umarell] Running 12 tools
+~~~~~~~ [Umarell] Running 14 tools
 
 ~~~~~~~ [Umarell] rubocop: failed in 1.5s
 ::error file=app/models/post.rb,line=11,title=Style/Sample::Use `sample` instead of `shuffle.first`.
@@ -23,7 +23,9 @@
 ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
 ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
 ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped in 1.6s
+~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
+~~~~~~~ [Umarell] escapes: passed in 0.1s
+~~~~~~~ [Umarell] 2 failed, 2 passed, 10 skipped in 1.6s
 ```
 
 * The findings of a failed tool are errors, and those of an advisory tool are warnings. The exit status is the one of a text run.

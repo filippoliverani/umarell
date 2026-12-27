@@ -1,8 +1,10 @@
 # frozen_string_literal: true
 
 require_relative 'arguments'
+require_relative 'cassettes'
 require_relative 'command'
 require_relative 'coverage'
+require_relative 'escapes'
 require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
@@ -60,7 +62,11 @@ module Umarell
     Tool.new(name: 'smells', requires: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),
     Tool.new(name: 'qlty', requires: QLTY, targets: Targets.method(:limited_project),
-             analysis: QualityLimits.method(:analysis))
+             analysis: QualityLimits.method(:analysis)),
+    Tool.new(name: 'cassettes', advisory: true, targets: Targets.method(:cassettes),
+             analysis: Cassettes.method(:analysis)),
+    Tool.new(name: 'escapes', advisory: true, targets: Targets.method(:suppressions),
+             analysis: Escapes.method(:analysis))
   ].freeze
 
   # What each subcommand runs: checks on the specs, never part of a plain run

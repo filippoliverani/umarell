@@ -40,12 +40,14 @@ const checks = [
   ["Security", [
     ["bundler-audit", "Gems in `Gemfile.lock` with known vulnerabilities"],
     ["brakeman", "Security holes in a Rails application"],
+    ["cassettes", "Credentials recorded in VCR cassettes, without failing the run"],
   ]],
   ["Style", [
     ["rubocop", "Style offenses in Ruby files"],
     ["erb-lint", "The same in ERB templates"],
   ]],
   ["Design", [["reek", "Code smells"]]],
+  ["Review", [["escapes", "Suppressions your change adds, without failing the run"]]],
   ["If installed", [
     ["trufflehog", "Leaked secrets in the changed files"],
     ["shellcheck", "Mistakes in `sh` and `bash` scripts"],
@@ -85,8 +87,8 @@ const checks = [
       <div class="hero">
         <div class="wrap">
           <div class="hero-text">
-            <h1>Up to twelve opinions on your Ruby code, from one command.</h1>
-            <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your Ruby project. It runs five static code analyzers, and seven more checks when you have their tools, then prints what each of them found.</p>
+            <h1>Up to fourteen opinions on your Ruby code, from one command.</h1>
+            <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your Ruby project. It runs five static code analyzers and two checks of its own, and seven more checks when you have their tools, then prints what each of them found.</p>
             <Install label="Install the gem:" command={install} />
             <p>Then run <code>umarell</code> in your project's folder.</p>
             <p><a href={github}>Source on GitHub</a></p>
@@ -100,7 +102,7 @@ const checks = [
           <div class="prose">
             <h2>What a run prints</h2>
             <p>Umarell runs the tools at the same time. Each one that failed or has advisory findings gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
-            <p>This run has <code>-m</code>, so it checks the one file that changed. Nine tools are skipped. Three of them, bundler-audit, brakeman and qlty, analyze only whole projects. The smells check found no <code>.qlty/qlty.toml</code>, and the other five had no file of their kind to check.</p>
+            <p>This run has <code>-m</code>, so it checks the one file that changed. Ten tools are skipped. Three of them, bundler-audit, brakeman and qlty, analyze only whole projects. The smells check found no <code>.qlty/qlty.toml</code>, and the other six had no file of their kind to check.</p>
           </div>
           <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("~~~~~~~ [Umarell]") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>
         </div>
@@ -109,8 +111,8 @@ const checks = [
       <section>
         <div class="wrap">
           <div class="prose">
-            <h2>Five tools in the gem, seven more if you have them</h2>
-            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules.</p>
+            <h2>Five tools in the gem, two checks of its own, seven more if you have them</h2>
+            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. The cassettes and escapes checks are umarell's own and need nothing. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules.</p>
           </div>
           <table>
             <caption class="visually-hidden">The tools umarell runs and what each one reports</caption>
@@ -152,7 +154,7 @@ const checks = [
             <pre tabindex="0"><code>{help}</code></pre>
           </div>
           <div class="split">
-            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells finds never changes the exit status. With GitHub Actions, add these steps after the checkout:</p>
+            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells, cassettes and escapes find never changes the exit status. With GitHub Actions, add these steps after the checkout:</p>
             <pre tabindex="0"><code>{ci}</code></pre>
           </div>
         </div>

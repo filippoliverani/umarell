@@ -100,15 +100,21 @@ module Umarell
 
     def selection
       return {} if folder
-      return { selection: :modified, files: modified_files } if chosen[:modified]
-      return { selection: :changed, files: Changes.new(chosen[:base]).files(*ARGV) } if chosen[:changed]
+      return { selection: :modified, **modified_files } if chosen[:modified]
+      return { selection: :changed, **Changes.new(chosen[:base]).selection(*ARGV) } if chosen[:changed]
 
       { selection: :targets, files: targets.files }
     end
 
+    # The modified files that exist and the ones that are gone
     def modified_files
+      files, deleted = modified_paths.partition { |path| File.file?(path) }
+      { files:, deleted: }
+    end
+
+    def modified_paths
       paths = LIST_MODIFIED_FILES.map { |command| capture(command) }.join.split("\0").uniq
-      paths.map { |path| path.force_encoding(Encoding::UTF_8) }.select { |path| File.file?(path) }
+      paths.map { |path| path.force_encoding(Encoding::UTF_8) }
     end
 
     # In bytes: a file name can be invalid text in the current locale

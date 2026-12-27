@@ -10,7 +10,7 @@ It gives you (*unwanted?*) advice on your code just like an [old Italian man wat
 
 ## Why
 
-One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. When you install the [external tools](#external-tools), the same command also looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits. Each tool keeps its own configuration, and the exit status tells you whether any of them complained.
+One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. When you install the [external tools](#external-tools), the same command also looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits. Two checks of its own need nothing installed: `cassettes` looks for credentials recorded in VCR cassettes, and `escapes` lists the suppressions a change adds. Each tool keeps its own configuration, and the exit status tells you whether any of them complained.
 
 Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices.
 
@@ -40,7 +40,7 @@ Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passe
 ## Requirements
 
 * MRI 3.3+
-* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells` and the advisory database bundler-audit downloads
+* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads
 * bundler-audit needs a `Gemfile.lock`, and the run fails without one.
 * for the [external tools](#external-tools), their binaries
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
@@ -72,7 +72,7 @@ Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell neve
 
 ```
 $ umarell -m
-~~~~~~~ [Umarell] Running 12 tools
+~~~~~~~ [Umarell] Running 14 tools
 
 ~~~~~~~ [Umarell] rubocop: failed in 1.5s
 Inspecting 1 file
@@ -102,7 +102,9 @@ app/models/post.rb -- 1 warning:
 ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
 ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
 ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped in 1.6s
+~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
+~~~~~~~ [Umarell] escapes: passed in 0.1s
+~~~~~~~ [Umarell] 2 failed, 2 passed, 10 skipped in 1.6s
 ```
 
 A tool that failed, and an advisory tool with findings, gets a line with its state, then its output. A tool that passed prints nothing and appears only in the summary, as a skipped one does. `--verbose` prints the output of passing tools too. The summary lists every tool with the seconds it took, and a run of several tools ends with the totals and the seconds of the whole run. The tools run at the same time, so the run takes about as long as its slowest tool. With `-q`, umarell also leaves out the `Running` line.
@@ -126,7 +128,8 @@ On a whole project:
 * bundler-audit first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 * trufflehog scans the files changed since the base, and leaves out the rest of the tree and its history.
 * shellcheck and hadolint check only the files git tracks.
-* `smells` is skipped, because it compares the files you select with the base.
+* `cassettes` checks every cassette git does not ignore, tracked or not.
+* `smells` and `escapes` are skipped, because they compare the files you select with the base.
 
 ### Options
 
@@ -151,6 +154,7 @@ Options:
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
     shellcheck, hadolint, actionlint, zizmor, smells, qlty
+    cassettes, escapes
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -163,13 +167,13 @@ Commands, each with its own --help:
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 * `130`: you stopped the run with ctrl-c.
 
-A skipped tool does not fail the run, and neither does an advisory one: `smells` prints what it found and leaves the exit status alone. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
+A skipped tool does not fail the run, and neither does an advisory one: `smells`, `cassettes` and `escapes` print what they found and leave the exit status alone. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
 
 The subcommands have [their own statuses](docs/specs.md).
 
 ## Tools included
 
-Umarell reports these tools in this order, first the gems that come with it, then the external ones. Run it from the project's root directory and each tool reads its usual file there.
+Umarell reports these tools in this order, first the gems that come with it, then the external ones, then its own checks. Run it from the project's root directory and each tool reads its usual file there.
 
 | Tool | Looks for | Configuration file |
 | --- | --- | --- |
@@ -196,6 +200,19 @@ You install these yourself, and umarell runs each one whose binary it finds.
 | [qlty](https://github.com/qltysh/qlty) | smells, debt and complexity above the project's limits | `.qlty/qlty.toml`, and the limits in [`.umarell.yml`](docs/configuration.md#umarellyml) | [qlty](https://github.com/qltysh/qlty#installation) |
 
 To confirm that a secret is live, trufflehog sends it to the service it belongs to. Umarell reports the secrets the service confirmed and those trufflehog could not check because of an error. It does not report the others. For each secret it prints the detector, the file and the line, never the secret, so a CI log does not hold it.
+
+### Umarell's own checks
+
+These need nothing installed. Both are advisory.
+
+| Check | Looks for | Configuration file |
+| --- | --- | --- |
+| `cassettes` | credentials, cookies and failed recordings in VCR cassettes | none |
+| `escapes` | suppressions the selected files add since the base | none |
+
+A cassette is a YAML file git does not ignore with an `http_interactions` key. `cassettes` lists a request header whose name says it carries a credential (`Authorization`, `Cookie`, or a name with `key`, `token`, `secret` or `signature`) and whose value has no `<PLACEHOLDER>` such as VCR's `filter_sensitive_data` writes, a recorded `Set-Cookie` response header, a response with status 0, and a cassette with no interactions. It loads each file as plain data and never prints a header's value. It does not look for credentials in request URIs or in bodies.
+
+`escapes` lists the lines the change adds that silence a tool: a `rubocop:disable`, `rubocop:todo`, `:reek:`, `:nocov:`, `simplecov:disable`, `shellcheck disable=`, `hadolint ignore=`, `zizmor: ignore`, `erblint:disable` or `trufflehog:ignore` comment. It also lists lines added to `.rubocop_todo.yml`, `config/brakeman.ignore` or `.bundler-audit.yml`, comments aside, and a Qlty limit raised or removed in `.umarell.yml`. A line that moved or was edited counts as added. When `-m` or `--changed` selects a deleted `.umarell.yml`, its limits count as removed.
 
 ## Subcommands
 

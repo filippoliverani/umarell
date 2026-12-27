@@ -29,6 +29,12 @@ module Umarell
       read(*, **).split("\0")
     end
 
+    # The files with a line that matches; git exits 1 when there is none. The --no- options override what the user's
+    # git configuration can set
+    def grep(*, chdir:)
+      list('grep', '-lz', '--no-color', '--no-recurse-submodules', '--no-full-name', *, chdir:, statuses: [0, 1])
+    end
+
     def failure(arguments, stderr)
       return 'not a git repository' if stderr.include?('not a git repository')
 

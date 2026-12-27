@@ -6,7 +6,7 @@ require_relative 'suggestion'
 module Umarell
   # What one run was asked to analyze, and how
   Request = Data.define(
-    :project, :files, :selection, :base, :only, :except, :strict, :rails, :vendored, :autofix,
+    :project, :files, :deleted, :selection, :base, :only, :except, :strict, :rails, :vendored, :autofix,
     :format, :quiet, :verbose, :config
   ) do
     # The request for a project folder. A Rails application is detected the way Brakeman does it,
@@ -33,9 +33,14 @@ module Umarell
       files.empty? && selection == :project
     end
 
-    # True when a selection of files was asked for and it holds none
+    # True when a selection of files was asked for and it holds nothing a tool can check
     def nothing_selected?
-      files.empty? && selection != :project
+      files.empty? && selection != :project && !limits_deleted?
+    end
+
+    # True when the selection deleted .umarell.yml, the one deleted file a tool has something to say about
+    def limits_deleted?
+      deleted.include?(Config::FILE)
     end
 
     # True when --only and --except, or neither, leave the tool in the run
@@ -90,7 +95,7 @@ module Umarell
   end
 
   Request::DEFAULTS = {
-    project: './', files: [], selection: :project, base: nil, only: [], except: [], strict: false,
+    project: './', files: [], deleted: [], selection: :project, base: nil, only: [], except: [], strict: false,
     rails: false, vendored: false, autofix: false, format: :text, quiet: false,
     verbose: false, config: Config.new
   }.freeze

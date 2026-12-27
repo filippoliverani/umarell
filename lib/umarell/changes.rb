@@ -40,6 +40,11 @@ module Umarell
       paths(*targets).reject { |path| file?(path) }
     end
 
+    # Both, as the members of a request
+    def selection(*targets)
+      { files: files(*targets), deleted: deleted(*targets) }
+    end
+
     private
 
     def bases

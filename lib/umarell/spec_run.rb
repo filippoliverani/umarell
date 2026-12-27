@@ -12,6 +12,10 @@ module Umarell
       line.strip.match?(/\A[^#]/)
     end
 
+    def code_among?(lines)
+      lines.any? { |line| code?(line) }
+    end
+
     # The first line of the innermost statement each line of code belongs to
     def starts(source)
       code = source.lines.each.with_index(1).filter_map { |line, number| number if code?(line) }

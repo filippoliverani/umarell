@@ -125,7 +125,9 @@ describe Umarell::Arguments do
       File.delete('app/deleted.rb')
       ARGV.replace(['-m', 'app'])
 
-      expect(arguments.parse.files).to contain_exactly('app/modified.rb', 'app/with space.rb')
+      expect(arguments.parse).to have_attributes(
+        files: contain_exactly('app/modified.rb', 'app/with space.rb'), deleted: ['app/deleted.rb']
+      )
     end
 
     it 'targets files whose changes are staged' do
@@ -196,11 +198,12 @@ describe Umarell::Arguments do
     end
 
     it 'narrows changed files to a target' do
-      commit_files('app/a.rb', 'outside.rb')
+      commit_files('app/a.rb', 'app/deleted.rb', 'deleted.rb', 'outside.rb')
       write_files('app/a.rb' => 'changed', 'outside.rb' => 'changed')
+      FileUtils.rm(['app/deleted.rb', 'deleted.rb'])
       ARGV.replace(['-c', 'app'])
 
-      expect(arguments.parse.files).to eq(['app/a.rb'])
+      expect(arguments.parse).to have_attributes(files: ['app/a.rb'], deleted: ['app/deleted.rb'])
     end
 
     it 'exits with an error outside a git repository' do

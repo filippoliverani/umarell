@@ -3,8 +3,9 @@
 module Umarell
   # One finding of one tool, in the shape every tool's output is reduced to
   Offense = Data.define(:tool, :file, :line, :rule, :message) do
+    # Without the line when the tool gives none
     def to_s
-      "#{file}:#{line}: (#{rule}) #{message}"
+      "#{[file, line].compact.join(':')}: (#{rule}) #{message}"
     end
   end
 

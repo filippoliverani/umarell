@@ -17,7 +17,9 @@
     { "name": "actionlint", "status": "skipped" },
     { "name": "zizmor", "status": "skipped" },
     { "name": "smells", "status": "skipped" },
-    { "name": "qlty", "status": "skipped" }
+    { "name": "qlty", "status": "skipped" },
+    { "name": "cassettes", "status": "skipped" },
+    { "name": "escapes", "status": "passed", "seconds": 0.1 }
   ],
   "offenses": [
     { "tool": "rubocop", "file": "app/models/post.rb", "line": 11, "rule": "Style/Sample", "message": "Use `sample` instead of `shuffle.first`." },
@@ -30,7 +32,8 @@
 * A tool that ran has `seconds`, the time it took, rounded to one decimal. A skipped tool has none.
 * A failed tool with no offense to list has an `output` field with what it printed. When the project has no `Gemfile.lock`, bundler-audit prints nothing in this format, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
 * When umarell stops before any tool starts, for example on an invalid option or a target that does not exist, it prints its message to standard error and no document.
-* bundler-audit's offenses have `Gemfile.lock` as `file` and `null` as `line`. Those of `qlty` have `null` for both, and the limit's key as `rule`.
+* bundler-audit's offenses have `Gemfile.lock` as `file` and `null` as `line`. Those of `qlty` have `null` for both, and the limit's key as `rule`. Those of `cassettes` have `null` as `line`; their rule is `credential-header`, `set-cookie`, `status-0`, `no-interactions` or `unreadable`.
+* The rule of an `escapes` offense is the tool it silences, such as `rubocop`. A raised Qlty limit has `.umarell.yml` as `file` and `null` as `line`.
 * trufflehog's offenses name the detector and the line, never the secret.
 * The subcommands print the same document with one entry in `tools`. The rule of a `coverage` offense is `uncovered`. The rule of a `mutations` offense is `survived`, `survived-uncovered` when no spec process ran the lines, or `unproven` when the specs fail in the copy without the mutation too.
 * A `coverage` offense has the uncovered line as `line`. SimpleCov counts no lines in a changed file no spec loaded, so there `line` is where each class or method starts.

@@ -82,7 +82,7 @@ describe 'umarell executable' do
 
       expect(status.exitstatus).to eq(1)
       expect(output).to match(/rubocop: failed in \d+\.\ds\nnoise\n/)
-        .and match(/1 failed, 4 passed, 7 skipped in \d+\.\ds\n\z/)
+        .and match(/1 failed, 4 passed, 9 skipped in \d+\.\ds\n\z/)
     end
 
     it 'lists the tools and the subcommands in its help' do
@@ -154,6 +154,7 @@ describe 'umarell executable' do
       write_files('a.rb' => '', 'coverage/coverage.json' => '{}')
       commit_all
       write_files('a.rb' => 'changed')
+      FileUtils.touch('coverage/coverage.json')
     end
 
     # Makes the current directory a Rails application with a shell script standing in for each tool

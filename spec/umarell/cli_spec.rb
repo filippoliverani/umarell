@@ -153,7 +153,9 @@ describe Umarell::CLI do
       ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
       ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
       ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-      ~~~~~~~ [Umarell] 1 failed, 2 passed, 9 skipped in 0.0s
+      ~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
+      ~~~~~~~ [Umarell] escapes: skipped (no supported files)
+      ~~~~~~~ [Umarell] 1 failed, 2 passed, 11 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -241,6 +243,14 @@ describe Umarell::CLI do
     run_cli(Umarell::Request.new(autofix: true), { 'rubocop' => result, 'reek' => result })
 
     expect(events).to eq(%i[start finish start finish])
+  end
+
+  it 'stops on ctrl-c with the status a shell gives an interrupted command' do
+    status = nil
+
+    expect { status = run_cli(Umarell::Request.new(only: ['reek']), { 'reek' => ->(*) { raise Interrupt } }) }
+      .to output("\numarell: interrupted\n").to_stderr.and output("~~~~~~~ [Umarell] Running reek\n\n").to_stdout
+    expect(status).to eq(130)
   end
 
   it 'prints only failing tools when quiet' do
@@ -342,6 +352,8 @@ describe Umarell::CLI do
 
     it 'says so and runs no tool when nothing changed' do
       expect { run_cli(Umarell::Request.new(selection: :changed)) }.to output("umarell: no changed files\n").to_stdout
+      expect { run_cli(Umarell::Request.new(selection: :changed, deleted: ['a.rb'])) }
+        .to output("umarell: no changed files\n").to_stdout
       expect(Umarell::Command).not_to have_received(:new)
     end
 
@@ -394,7 +406,9 @@ describe Umarell::CLI do
           { 'name' => 'actionlint', 'status' => 'skipped' },
           { 'name' => 'zizmor', 'status' => 'skipped' },
           { 'name' => 'smells', 'status' => 'skipped' },
-          { 'name' => 'qlty', 'status' => 'skipped' }
+          { 'name' => 'qlty', 'status' => 'skipped' },
+          { 'name' => 'cassettes', 'status' => 'skipped' },
+          { 'name' => 'escapes', 'status' => 'skipped' }
         ]
       )
       expect(run_cli(request, results)).to eq(1)
@@ -462,7 +476,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "~~~~~~~ [Umarell] reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("~~~~~~~ [Umarell] 2 failed, 3 passed, 7 skipped in 0.0s\n"))
+          .and(end_with("~~~~~~~ [Umarell] 2 failed, 3 passed, 9 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -814,6 +828,275 @@ describe Umarell::CLI do
     end
   end
 
+  context 'with VCR cassettes' do
+    let(:request) { Umarell::Request.new(only: ['cassettes']) }
+
+    before { init_repository }
+
+    it 'lists a credential header recorded without a placeholder, as advisory' do
+      write_cassette('spec/cassettes/a.yml', sent: { 'Authorization' => ['Bearer abc123'] })
+      status = nil
+
+      expect { status = run_cli(request) }.to output(
+        include("\nspec/cassettes/a.yml: (credential-header) request header Authorization is recorded, filter it\n" \
+                "Cassette offenses: 1\n", 'cassettes: advisory').and(match(/\A(?!.*abc123)/m))
+      ).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'passes when every credential header holds a placeholder' do
+      write_cassette('spec/cassettes/a.yml', sent: { 'Authorization' => ['Bearer <TOKEN>'],
+                                                     'X-Api-Key' => ['<API KEY>'], 'Accept' => ['*/*'] })
+
+      expect { run_cli(request) }.to output(/cassettes: passed/).to_stdout
+    end
+
+    it 'lists a credential recorded in a request URI, without printing it' do
+      write_cassette('spec/cassettes/a.yml', uri: 'https://x.test/v1?page=2&api_key=abc123&page_token=')
+
+      expect { run_cli(request) }.to output(
+        include("\nspec/cassettes/a.yml: (credential-parameter) request URI parameter api_key is recorded, " \
+                "filter it\nCassette offenses: 1\n").and(match(/\A(?!.*abc123)/m))
+      ).to_stdout
+    end
+
+    it 'passes when every credential in a request URI is a placeholder, URL-encoded or not' do
+      write_cassette('spec/cassettes/a.yml', uri: 'https://<HOST>/v1?api_key=<API_KEY>&token=%3CTOKEN%3E&q=100%')
+
+      expect { run_cli(request) }.to output(/cassettes: passed/).to_stdout
+    end
+
+    it 'reports a cassette it cannot load as plain data' do
+      write_cassette('spec/cassettes/a.yml')
+      tagged = File.read('spec/cassettes/a.yml').sub('response:', 'response: !ruby/hash:Hash')
+      write_files('spec/cassettes/a.yml' => tagged)
+
+      expect(offenses_of(request)).to match([a_hash_including('rule' => 'unreadable')])
+    end
+
+    it 'lists a recorded Set-Cookie and a response with status 0' do
+      write_cassette('spec/cassettes/a.yml', received: { 'Set-Cookie' => ['a=b'] }, code: 0)
+
+      expect(offenses_of(request)).to contain_exactly(
+        a_hash_including('rule' => 'set-cookie', 'line' => nil), a_hash_including('rule' => 'status-0', 'line' => nil)
+      )
+    end
+
+    it 'lists a cassette with no interactions' do
+      write_files('spec/cassettes/a.yml' => "---\nhttp_interactions: []\n")
+
+      expect(offenses_of(request)).to match([a_hash_including('rule' => 'no-interactions')])
+    end
+
+    it 'checks only the cassettes among the selected files' do
+      write_cassette('spec/cassettes/a.yml', sent: { 'Authorization' => ['abc123'] })
+      write_files('config/settings.yml' => "a: 1\n", 'a.rb' => '')
+      files = %w[spec/cassettes/a.yml config/settings.yml a.rb]
+
+      expect(offenses_of(request.with(files:, selection: :targets)))
+        .to match([a_hash_including('file' => 'spec/cassettes/a.yml')])
+    end
+
+    it 'finds a cassette git does not track yet or treats as binary' do
+      write_files('.gitattributes' => "*.yml -diff\n")
+      write_cassette('committed.yml', sent: { 'Authorization' => ['abc123'] })
+      commit_all
+      write_cassette('untracked.yml', sent: { 'Authorization' => ['abc123'] })
+
+      expect(offenses_of(request)).to contain_exactly(a_hash_including('file' => 'committed.yml'),
+                                                      a_hash_including('file' => 'untracked.yml'))
+    end
+
+    it 'finds a cassette git tracks in a folder it ignores' do
+      write_files('.gitignore' => "cassettes/\n")
+      write_cassette('cassettes/a.yml', sent: { 'Authorization' => ['abc123'] })
+      git('add', '-f', 'cassettes/a.yml')
+      commit_all
+
+      expect(offenses_of(request)).to match([a_hash_including('file' => 'cassettes/a.yml')])
+    end
+
+    it 'checks a cassette named with a leading ./' do
+      write_cassette('a.yml', sent: { 'Authorization' => ['abc123'] })
+
+      expect(offenses_of(request.with(files: ['./a.yml'], selection: :targets)))
+        .to match([a_hash_including('file' => './a.yml', 'rule' => 'credential-header')])
+    end
+
+    it 'finds the cassettes whatever the git configuration says' do
+      write_cassette('app/a.yml', sent: { 'Authorization' => ['abc123'] })
+      git('config', 'submodule.recurse', 'true')
+      git('config', 'grep.patternType', 'fixed')
+      git('config', 'grep.fullName', 'true')
+      git('config', 'color.ui', 'always')
+
+      expect(offenses_of(request.with(project: 'app')))
+        .to match([a_hash_including('file' => 'a.yml', 'rule' => 'credential-header')])
+    end
+
+    # Writes a cassette of one exchange: its URI, its sent and received headers, and its status code
+    def write_cassette(path, **exchange)
+      { uri: 'https://x.test/', sent: {}, received: {}, code: 200, **exchange } => { uri:, sent:, received:, code: }
+      interaction = { 'request' => { 'method' => 'get', 'uri' => uri, 'headers' => sent },
+                      'response' => { 'status' => { 'code' => code }, 'headers' => received } }
+      write_files(path => { 'http_interactions' => [interaction] }.to_yaml)
+    end
+  end
+
+  context 'with the suppressions a change adds' do
+    let(:request) { Umarell::Request.for('./', only: ['escapes'], selection: :changed) }
+
+    before { init_repository }
+
+    it 'lists a suppression comment the change adds and leaves out the ones the base has' do
+      write_files('lib/a.rb' => <<~RUBY)
+        class A
+          def m # rubocop:disable Metrics/MethodLength
+            1
+          end
+        end
+
+        # The end
+      RUBY
+      commit_all
+      File.write('lib/a.rb', "def n(a) # rubocop:disable Naming/MethodParameterName\nend\n", mode: 'a')
+      status = nil
+
+      expect { status = run_cli(request.with(files: ['lib/a.rb'])) }.to output(
+        include("\nlib/a.rb:8: (rubocop) # rubocop:disable Naming/MethodParameterName\n" \
+                "Suppressions added since main: 1, advisory\n", 'escapes: advisory')
+      ).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'lists every comment that silences a tool in a new file' do
+      commit_all
+      write_files('new.txt' => <<~TEXT)
+        a # rubocop:todo Metrics/AbcSize
+        # :reek:NilCheck
+        # caf\xE9
+        # :nocov:
+        # shellcheck disable=SC2086
+        # hadolint global ignore=DL3008
+        uses: a/b@v1 # zizmor: ignore[unpinned-uses]
+        <%# erblint:disable SpaceInHtmlTag %>
+        key = 'abc' # trufflehog:ignore
+        # simplecov:disable branch
+      TEXT
+
+      expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') }).to eq(
+        [[1, 'rubocop'], [2, 'reek'], [4, 'simplecov'], [5, 'shellcheck'], [6, 'hadolint'], [7, 'zizmor'],
+         [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov']]
+      )
+    end
+
+    it 'reads a changed file that is not UTF-8' do
+      write_files('a.rb' => "# caf\xE9\n")
+      commit_all
+      write_files('a.rb' => "# th\xE9\n# :nocov:\n")
+
+      expect(offenses_of(request.with(files: ['a.rb'])))
+        .to match([a_hash_including('line' => 2, 'rule' => 'simplecov')])
+    end
+
+    it 'lists the lines a change adds to an ignore file' do
+      write_files('.rubocop_todo.yml' => "A:\n  Exclude:\n    - a.rb\n")
+      commit_all
+      File.write('.rubocop_todo.yml', "    - b.rb\n    - c.rb\n", mode: 'a')
+
+      expect(offenses_of(request.with(files: ['.rubocop_todo.yml']))).to eq(
+        [{ 'tool' => 'escapes', 'file' => '.rubocop_todo.yml', 'line' => 4, 'rule' => 'rubocop',
+           'message' => 'lines added to the ignore file: 2' }]
+      )
+    end
+
+    it 'leaves out an ignore file that only lost lines' do
+      write_files('.rubocop_todo.yml' => "A:\n  Exclude:\n    - a.rb\n    - b.rb\n")
+      commit_all
+      write_files('.rubocop_todo.yml' => "A:\n  Exclude:\n    - a.rb\n")
+
+      expect { run_cli(request.with(files: ['.rubocop_todo.yml'])) }.to output(/escapes: passed/).to_stdout
+    end
+
+    it 'leaves out the lines of a regenerated ignore file that silence nothing' do
+      write_files('.rubocop_todo.yml' => <<~YAML, 'config/brakeman.ignore' => <<~JSON)
+        # on 2026-01-01 00:00:00 UTC using RuboCop version 1.80.0.
+
+        # Offense count: 2
+        A:
+          Exclude:
+            - a.rb
+            - b.rb
+      YAML
+        {
+          "ignored_warnings": [
+            {
+              "fingerprint": "a"
+            },
+            {
+              "fingerprint": "b"
+            }
+          ],
+          "brakeman_version": "7.0.0"
+        }
+      JSON
+      commit_all
+      write_files('.rubocop_todo.yml' => <<~YAML, 'config/brakeman.ignore' => <<~JSON)
+        # on 2026-02-01 00:00:00 UTC using RuboCop version 1.81.0.
+
+        # Offense count: 1
+        A:
+          Exclude:
+            - a.rb
+      YAML
+        {
+          "ignored_warnings": [
+            {
+              "fingerprint": "a"
+            }
+          ],
+          "brakeman_version": "7.1.0"
+        }
+      JSON
+
+      expect(offenses_of(request.with(files: %w[.rubocop_todo.yml config/brakeman.ignore]))).to eq([])
+    end
+
+    it 'lists a Qlty limit that was raised or removed' do
+      write_files('.umarell.yml' => <<~YAML)
+        qlty:
+          limits:
+            smells: 10
+            debt_minutes: 100
+            complexity_per_1000_lines: 120.0
+      YAML
+      commit_all
+      write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 12\n    complexity_per_1000_lines: 110.0\n")
+
+      expect { run_cli(request.with(files: ['.umarell.yml'])) }.to output(
+        include("\n.umarell.yml: (qlty) smells limit was 10, now 12\n" \
+                ".umarell.yml: (qlty) debt_minutes limit was 100, now none\n" \
+                "Suppressions added since main: 2, advisory\n")
+      ).to_stdout
+    end
+
+    it 'lists the Qlty limits of a .umarell.yml the selection deleted' do
+      write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 10\n", 'a.rb' => '')
+      commit_all
+      FileUtils.rm('.umarell.yml')
+      removed = a_hash_including('file' => '.umarell.yml', 'message' => 'smells limit was 10, now none')
+
+      expect(offenses_of(request.with(files: ['a.rb'], deleted: ['.umarell.yml']))).to match([removed])
+      expect(offenses_of(request.with(files: [], deleted: ['.umarell.yml']))).to match([removed])
+      expect(offenses_of(request.with(files: ['a.rb'], deleted: []))).to eq([])
+    end
+
+    it 'skips on a whole-project run' do
+      expect { run_cli(Umarell::Request.new(only: ['escapes'])) }
+        .to output(/escapes: skipped \(runs only on selected files\)/).to_stdout
+    end
+  end
+
   context 'with the coverage subcommand' do
     let(:tools) { Umarell::SUBCOMMANDS.fetch('coverage') }
     let(:uncovered) { success.with(status: 1, stdout: fixture('undercover.json')) }
@@ -823,6 +1106,7 @@ describe Umarell::CLI do
       write_files('a.rb' => '', 'b.rb' => '', '.gitignore' => "coverage/\n", 'coverage/coverage.json' => '{}')
       commit_all
       write_files('a.rb' => 'changed')
+      FileUtils.touch('coverage/coverage.json')
     end
 
     it 'fails when a changed line has no covering spec' do
@@ -879,6 +1163,44 @@ describe Umarell::CLI do
         .to output(%r{umarell: no coverage/coverage\.json: .*coverage: failed}m).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).not_to have_received(:new)
+    end
+
+    it 'fails when a changed source is newer than the report' do
+      FileUtils.touch('coverage/coverage.json', mtime: Time.now - 60)
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.new, {}, tools) }.to output(
+        %r{umarell: coverage/coverage\.json is older than a\.rb: run the specs again\n.*coverage: failed}m
+      ).to_stdout
+      expect(status).to eq(1)
+      expect(Umarell::Command).not_to have_received(:new)
+    end
+
+    it 'passes on a report older than a changed file that is not a source' do
+      write_files('notes.md' => 'changed')
+      FileUtils.touch('a.rb', mtime: Time.now - 120)
+      FileUtils.touch('coverage/coverage.json', mtime: Time.now - 60)
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.new, {}, tools) }.to output(/coverage: passed/).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'looks only at the given paths' do
+      FileUtils.touch('b.rb', mtime: Time.now - 120)
+      FileUtils.touch('coverage/coverage.json', mtime: Time.now - 60)
+
+      run_cli(Umarell::Request.new(files: ['b.rb'], selection: :targets), {}, tools)
+
+      expect(Umarell::Command).to have_received(:new).with('undercover', include('--include-files', 'b.rb'))
+    end
+
+    it 'ignores a given path that is newer than the report but did not change' do
+      FileUtils.touch('a.rb', mtime: Time.now - 120)
+      FileUtils.touch('coverage/coverage.json', mtime: Time.now - 60)
+
+      expect { run_cli(Umarell::Request.new(files: %w[a.rb b.rb], selection: :targets), {}, tools) }
+        .to output(/coverage: passed/).to_stdout
     end
 
     it 'narrows the check to the given paths' do
@@ -1065,20 +1387,17 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
     JSON.parse(output.string)
   end
 
+  # The offenses of a JSON run
+  def offenses_of(request)
+    document { run_cli(request.with(format: :json)) }.fetch('offenses')
+  end
+
   def fixture(name)
     File.read(File.expand_path("../fixtures/#{name}", __dir__))
   end
 
   # Runs the CLI with every command replaced by a double; results maps a command name to what it returns, or to
   # a callable that gets the command's arguments and options
-  it 'stops on ctrl-c with the status a shell gives an interrupted command' do
-    status = nil
-
-    expect { status = run_cli(Umarell::Request.new(only: ['reek']), { 'reek' => ->(*) { raise Interrupt } }) }
-      .to output("\numarell: interrupted\n").to_stderr.and output("~~~~~~~ [Umarell] Running reek\n\n").to_stdout
-    expect(status).to eq(130)
-  end
-
   def run_cli(request, results = {}, tools = Umarell::TOOLS)
     allow(Umarell::Command).to receive(:new) do |name, *arguments, **options|
       command_returning(results.fetch(name, success), *arguments, options)

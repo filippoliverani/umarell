@@ -26,6 +26,7 @@ Options:
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
     shellcheck, hadolint, actionlint, zizmor, smells, qlty
+    cassettes, escapes
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -34,7 +35,7 @@ Commands, each with its own --help:
 // Each item is README fragments the page joins with ": ".
 export const requirements = [
   ["MRI 3.3+"],
-  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells` and the advisory database bundler-audit downloads"],
+  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads"],
   ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
   ["bundler-audit needs a `Gemfile.lock`, and the run fails without one."],
@@ -54,12 +55,14 @@ export const tools = {
   zizmor: "[zizmor](https://github.com/zizmorcore/zizmor)",
   smells: "[smells](https://github.com/qltysh/qlty)",
   qlty: "[qlty](https://github.com/qltysh/qlty)",
+  cassettes: "`cassettes`",
+  escapes: "`escapes`",
 };
 
 export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 
 export const sample = `$ umarell -m
-~~~~~~~ [Umarell] Running 12 tools
+~~~~~~~ [Umarell] Running 14 tools
 
 ~~~~~~~ [Umarell] rubocop: failed in 1.5s
 Inspecting 1 file
@@ -89,7 +92,9 @@ app/models/post.rb -- 1 warning:
 ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
 ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
 ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped in 1.6s`;
+~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
+~~~~~~~ [Umarell] escapes: passed in 0.1s
+~~~~~~~ [Umarell] 2 failed, 2 passed, 10 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:

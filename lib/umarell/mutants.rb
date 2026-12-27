@@ -2,7 +2,7 @@
 
 require 'prism'
 
-require_relative 'git'
+require_relative 'line_changes'
 require_relative 'offense'
 require_relative 'spec_run'
 
@@ -11,6 +11,15 @@ module Umarell
   Mutant = Data.define(:path, :line, :lines, :label, :source) do
     def to_s
       "#{path}:#{line} #{label}"
+    end
+
+    # The mutant that undoes a hunk of the file with these lines
+    def self.reverting(hunk, path, file_lines)
+      hunk => { start:, length:, removed: }
+      before = start - 1
+      finish = before + length
+      source = [*file_lines[0, before], *removed, *file_lines[finish..]].join
+      new(path:, line: start, lines: start..finish, label: "revert #{length}-line hunk", source:)
     end
 
     def offense(rule)
@@ -25,39 +34,6 @@ module Umarell
       sandbox.restore(path)
     end
   end
-
-  # One changed place of a file, from git diff -U0
-  Hunk = Data.define(:start, :length, :removed, :added) do
-    def self.parse(lines)
-      header = self::HEADER.match(lines.first)
-      new(start: header[:start].to_i, length: (header[:length] || 1).to_i,
-          removed: signed('-', lines), added: signed('+', lines))
-    end
-
-    def self.signed(sign, lines)
-      lines.filter_map { |line| line[1..] if line.start_with?(sign) }
-    end
-
-    # True when the hunk adds something besides comments and blank lines
-    def code?
-      added.any? { |line| Statements.code?(line) }
-    end
-
-    # True when the hunk only deletes lines
-    def deletion?
-      added.empty?
-    end
-
-    # The mutant that undoes this hunk
-    def revert(path, file_lines)
-      before = start - 1
-      finish = before + length
-      source = [*file_lines[0, before], *removed, *file_lines[finish..]].join
-      Mutant.new(path:, line: start, lines: start..finish, label: "revert #{length}-line hunk", source:)
-    end
-  end
-
-  Hunk::HEADER = /\A@@ -\d+(?:,\d+)? \+(?<start>\d+)(?:,(?<length>\d+))? @@/
 
   # One method definition of a file
   MethodBody = Data.define(:node) do
@@ -95,36 +71,30 @@ module Umarell
 
   # The mutants of the changed sources: each changed place put back, and for a new file each method emptied
   class Mutants
-    DIFF = %w[diff -U0 --no-color --no-ext-diff].freeze
-
     def initialize(sources, base:)
       @sources = sources
-      @base = base
+      @changes = LineChanges.new(base)
     end
 
     def to_a
-      @sources.flat_map { |path| new_file?(path) ? MethodBody.mutants(path) : hunk_mutants(path) }
+      @sources.flat_map { |path| @changes.new_file?(path) ? MethodBody.mutants(path) : hunk_mutants(path) }
     end
 
     # How many changes get no mutant because they only delete lines
     def deletions
-      @sources.reject { |path| new_file?(path) }.flat_map { |path| hunks(path) }.count(&:deletion?)
+      @sources.reject { |path| @changes.new_file?(path) }.flat_map { |path| @changes.hunks(path) }.count(&:deletion?)
     end
 
     private
 
-    def new_file?(path)
-      Git.list('ls-tree', '-z', '--name-only', @base, '--', path).empty?
-    end
-
     def hunk_mutants(path)
       lines = File.readlines(path, encoding: Encoding::UTF_8)
-      hunks(path).select(&:code?).map { |hunk| hunk.revert(path, lines) }
+      code_hunks(path).map { |hunk| Mutant.reverting(hunk, path, lines) }
     end
 
-    def hunks(path)
-      diff = Git.read(*DIFF, @base, '--', path)
-      diff.lines.slice_before(Hunk::HEADER).drop(1).map { |lines| Hunk.parse(lines) }
+    # The hunks that add something besides comments and blank lines
+    def code_hunks(path)
+      @changes.hunks(path).select { |hunk| Statements.code_among?(hunk.added) }
     end
   end
 end
