@@ -8,10 +8,10 @@
   "tools": [
     { "name": "bundler-audit", "status": "skipped" },
     { "name": "brakeman", "status": "skipped" },
-    { "name": "rubocop", "status": "failed" },
+    { "name": "rubocop", "status": "failed", "seconds": 1.5 },
     { "name": "erb_lint", "status": "skipped" },
-    { "name": "reek", "status": "failed" },
-    { "name": "trufflehog", "status": "passed" },
+    { "name": "reek", "status": "failed", "seconds": 1.0 },
+    { "name": "trufflehog", "status": "passed", "seconds": 0.9 },
     { "name": "shellcheck", "status": "skipped" },
     { "name": "hadolint", "status": "skipped" },
     { "name": "actionlint", "status": "skipped" },
@@ -27,6 +27,7 @@
 ```
 
 * `status` is `passed`, `failed`, `skipped` or `advisory`. An advisory tool has offenses to look at and does not fail the run.
+* A tool that ran has `seconds`, the time it took, rounded to one decimal. A skipped tool has none.
 * A failed tool with no offense to list has an `output` field with what it printed. When the project has no `Gemfile.lock`, bundler-audit prints nothing in this format, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
 * When umarell stops before any tool starts, for example on an invalid option or a target that does not exist, it prints its message to standard error and no document.
 * bundler-audit's offenses have `Gemfile.lock` as `file` and `null` as `line`. Those of `qlty` have `null` for both, and the limit's key as `rule`.

@@ -19,6 +19,8 @@ module Umarell
       %w[git diff --cached --name-only -z --relative -- :(exclude,glob)**/vendor/bundle/**]
     ].freeze
     BANNER = 'Usage: umarell [options] [target ...]'
+    # The options that do not go together, by how an error names them
+    EXCLUSIVE = { '-m and --changed' => %i[modified changed], '-q and --verbose' => %i[quiet verbose] }.freeze
 
     # Where the option descriptions start: wide enough for the longest switch, narrow enough for 80 columns
     SWITCH_WIDTH = 20
@@ -72,9 +74,9 @@ module Umarell
     def check
       missing = targets.missing
       abort "umarell: no such file or directory: #{missing.join(' ')}" if missing.any?
-      return unless chosen.values_at(:modified, :changed).all?
 
-      abort "umarell: -m and --changed cannot be used together, see 'umarell --help'"
+      clash = EXCLUSIVE.find { |_names, pair| chosen.values_at(*pair).all? }
+      abort "umarell: #{clash.first} cannot be used together, see 'umarell --help'" if clash
     end
 
     def request

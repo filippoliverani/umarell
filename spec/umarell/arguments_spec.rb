@@ -76,6 +76,12 @@ describe Umarell::Arguments do
       .and raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
   end
 
+  it 'accepts --format github' do
+    ARGV.replace(['--format', 'github'])
+
+    expect(arguments.parse.format).to eq(:github)
+  end
+
   it 'rejects an unknown format' do
     ARGV.replace(['--format', 'xml'])
 
@@ -210,6 +216,12 @@ describe Umarell::Arguments do
       expect { arguments.parse }.to abort_with(/-m and --changed cannot be used together/)
     end
 
+    it 'rejects -q with --verbose' do
+      ARGV.replace(['-q', '--verbose'])
+
+      expect { arguments.parse }.to abort_with(/-q and --verbose cannot be used together/)
+    end
+
     it 'exits with an error when git does not know the --base ref, with or without --changed' do
       commit_files('a.rb')
 
@@ -230,6 +242,13 @@ describe Umarell::Arguments do
       expect(arguments.parse).to eq(
         Umarell::Request.new(files: ['a.rb', 'lib/b.rb'], selection: :targets, base: 'main', format: :json, quiet: true)
       )
+    end
+
+    it 'accepts --verbose' do
+      commit_files('a.rb')
+      ARGV.replace(['--verbose'])
+
+      expect(arguments.parse.verbose).to be(true)
     end
 
     it 'rejects --autofix' do

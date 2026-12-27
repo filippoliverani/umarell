@@ -18,7 +18,8 @@ Options:
         --except TOOLS   Run all but these tools (comma separated)
         --strict         Fail when an external tool is not installed
     -q, --quiet          Print only failing tools and the summary
-    -f, --format FORMAT  Output format: text (default) or json
+        --verbose        Print the output of passing tools too
+    -f, --format FORMAT  Output format: text (default), json or github
     -v, --version        Show version
     -h, --help           Show this help
 
@@ -60,7 +61,7 @@ export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 export const sample = `$ umarell -m
 ~~~~~~~ [Umarell] Running 12 tools
 
-~~~~~~~ [Umarell] rubocop: failed
+~~~~~~~ [Umarell] rubocop: failed in 1.5s
 Inspecting 1 file
 C
 
@@ -72,23 +73,23 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
-~~~~~~~ [Umarell] reek: failed
+~~~~~~~ [Umarell] reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
 ~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] rubocop: failed
+~~~~~~~ [Umarell] rubocop: failed in 1.5s
 ~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] reek: failed
-~~~~~~~ [Umarell] trufflehog: passed
+~~~~~~~ [Umarell] reek: failed in 1.0s
+~~~~~~~ [Umarell] trufflehog: passed in 0.9s
 ~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
 ~~~~~~~ [Umarell] hadolint: skipped (no supported files)
 ~~~~~~~ [Umarell] actionlint: skipped (no supported files)
 ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
 ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
 ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped`;
+~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:

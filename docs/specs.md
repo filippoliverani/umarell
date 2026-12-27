@@ -7,7 +7,7 @@ Usage: umarell coverage [options] [path ...]
 Usage: umarell mutations [options] [path ...]
 ```
 
-They take `--base`, `-q`, `-f` and `-h`, which work as in [Options](../README.md#options).
+They take `--base`, `-q`, `--verbose`, `-f` and `-h`, which work as in [Options](../README.md#options).
 
 They need a git repository and a base to compare with, and stop with exit status 1 without them.
 
@@ -41,7 +41,7 @@ Here the change added an early return for `nil`, and no spec takes it:
 $ umarell coverage
 ~~~~~~~ [Umarell] Running coverage
 
-~~~~~~~ [Umarell] coverage: failed
+~~~~~~~ [Umarell] coverage: failed in 0.8s
 undercover: 👮‍♂️ some methods have no test coverage! Please add specs for methods listed below
 🚨 1) node `add` type: instance method,
       loc: lib/tally.rb:4:8, coverage: 50.0%
@@ -52,8 +52,10 @@ undercover: 👮‍♂️ some methods have no test coverage! Please add specs f
 8:   end hits: n/a
 Undercover finished in 0.0168s
 
-~~~~~~~ [Umarell] coverage: failed
+~~~~~~~ [Umarell] coverage: failed in 0.8s
 ```
+
+When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
 
 * `0`: every changed line that can run was run, or nothing changed.
 * `1`: a changed line was not run, or there is no `coverage/coverage.json`.
@@ -74,14 +76,16 @@ It takes the changed files under `lib`, and under `app` when the project has one
 $ umarell mutations
 ~~~~~~~ [Umarell] Running mutations
 
-~~~~~~~ [Umarell] mutations: advisory
+~~~~~~~ [Umarell] mutations: advisory in 41.2s
 Specs: spec/tally_spec.rb
 Spec selection: per mutant, from the recorded coverage run
 lib/tally.rb:5 revert 2-line hunk: SURVIVED
 Mutants: 1, survived: 1, unproven: 0, advisory
 
-~~~~~~~ [Umarell] mutations: advisory
+~~~~~~~ [Umarell] mutations: advisory in 41.2s
 ```
+
+When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
 
 After `Running mutations`, umarell prints nothing until the check ends, and that can take minutes.
 
@@ -98,7 +102,7 @@ After `Running mutations`, umarell prints nothing until the check ends, and that
 
 In a new file it empties one method at a time instead of undoing the change.
 
-It leaves out a change that only deletes lines, or that adds only comments and blank lines, so `Mutants: 0` can also mean that there was nothing to undo. When it leaves out changes that only delete lines, a line below the totals counts them: `Changes that only delete lines, not checked: 2`.
+It leaves out a change that only deletes lines, or that adds only comments and blank lines, so `Mutants: 0` can also mean that there was nothing to undo. When it leaves out changes that only delete lines, a line below the totals counts them: `Changes that only delete lines, not checked: 2`. A run that finds nothing prints the totals and that line only with `--verbose`.
 
 ### Which specs it runs
 

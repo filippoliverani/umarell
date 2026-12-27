@@ -7,9 +7,11 @@ require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
 require_relative 'quality_limits'
+require_relative 'reporters/github'
 require_relative 'reporters/json'
 require_relative 'reporters/live'
-require_relative 'reporters/quiet'
+require_relative 'reporters/text'
+require_relative 'reporters/verbose'
 require_relative 'rubocop_defaults'
 require_relative 'secrets'
 require_relative 'smell_delta'
@@ -82,6 +84,11 @@ module Umarell
     # The exit status of a run stopped with ctrl-c, as a shell reports it
     INTERRUPTED = 130
     NOTHING = { modified: 'no modified files', changed: 'no changed files', targets: 'no files in the targets' }.freeze
+    # What prints the run, by Request#reporting
+    REPORTERS = {
+      github: Reporters::Github, json: Reporters::Json,
+      quiet: Reporters::Text, verbose: Reporters::Verbose, text: Reporters::Live
+    }.freeze
 
     # Runs the subcommand the first argument names, or every tool; returns the process exit status
     def self.start(argv = ARGV)
@@ -164,13 +171,7 @@ module Umarell
     end
 
     def reporter
-      @reporter ||= reporter_class.new
-    end
-
-    def reporter_class
-      return Reporters::Json if request.json?
-
-      request.quiet? ? Reporters::Quiet : Reporters::Live
+      @reporter ||= REPORTERS.fetch(request.reporting).new
     end
   end
 end

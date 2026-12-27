@@ -6,9 +6,15 @@
 
 - On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. It is redrawn as tools end and is gone when the run is done. A pipe, a file and a dumb terminal do not get it.
 - An unknown tool name or option names the closest one: `unknown tool: rubocp (did you mean rubocop?)`.
+- The line of a tool that ran ends with the seconds it took, as in `rubocop: failed in 1.5s`, and the totals with the seconds of the whole run. A script that matches `rubocop: failed` at the end of a line needs the new ending.
+- In the JSON document each tool that ran has `seconds`, the time it took, as in `{"name":"rubocop","status":"failed","seconds":1.5}`. A skipped tool has none.
+- `--verbose` prints the output of passing tools.
+- `--format github` prints one GitHub Actions annotation per finding, so the findings show on the pull request's diff. [GitHub annotations](docs/github-annotations.md) describes it.
+- `FORCE_COLOR=1` colours umarell's lines when the output is not a terminal, as in a GitHub Actions log. `NO_COLOR` still wins.
 
 ### Changed
 
+- A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
 - ctrl-c stops a run with `umarell: interrupted` and exit status 130. It printed a Ruby backtrace.
 - A mistyped option is reported on one line. The suggestion was on a second line, before the pointer to the help.
 

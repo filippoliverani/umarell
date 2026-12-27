@@ -7,7 +7,7 @@ module Umarell
   # What one run was asked to analyze, and how
   Request = Data.define(
     :project, :files, :selection, :base, :only, :except, :strict, :rails, :vendored, :autofix,
-    :format, :quiet, :config
+    :format, :quiet, :verbose, :config
   ) do
     # The request for a project folder. A Rails application is detected the way Brakeman does it,
     # vendored gems by the folder Bundler installs them into in CI
@@ -27,7 +27,6 @@ module Umarell
     alias_method :rails?, :rails
     alias_method :vendored?, :vendored
     alias_method :autofix?, :autofix
-    alias_method :quiet?, :quiet
     alias_method :strict?, :strict
 
     def whole_project?
@@ -56,6 +55,19 @@ module Umarell
       format == :json
     end
 
+    # True when the offenses are read from the tools' own JSON
+    def parsed?
+      format != :text
+    end
+
+    # The name of the reporter the run gets: -q and --verbose choose between the text ones only
+    def reporting
+      return format unless format == :text
+      return :quiet if quiet
+
+      verbose ? :verbose : :text
+    end
+
     # The paths a file tool gets: the selected files it supports, or the project without its vendored gems
     def paths(pattern)
       return [project] if whole_project? && !vendored?
@@ -79,6 +91,7 @@ module Umarell
 
   Request::DEFAULTS = {
     project: './', files: [], selection: :project, base: nil, only: [], except: [], strict: false,
-    rails: false, vendored: false, autofix: false, format: :text, quiet: false, config: Config.new
+    rails: false, vendored: false, autofix: false, format: :text, quiet: false,
+    verbose: false, config: Config.new
   }.freeze
 end

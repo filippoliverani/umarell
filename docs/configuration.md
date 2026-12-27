@@ -21,14 +21,14 @@ mutations:
     JS_RETRY_COUNT: '1'
 ```
 
-* `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, umarell says how far the limit can come down.
+* `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
 * `mutations.command`: the RSpec command that runs in each sandbox. Default: `bundle exec rspec`. Umarell adds `--fail-fast --order defined` and the spec files to it.
 * `mutations.workers`: how many sandboxes run at the same time. Default: 1.
 * `mutations.copy`: files git ignores that the specs need, copied into each sandbox. Default: none.
 * `mutations.link`: folders git ignores that each sandbox links to instead of copying. Default: none. The specs run against the real folder, so list only folders they do not write to.
 * `mutations.env`: environment variables for the specs. Default: none. Umarell unsets `COVERAGE` and `SPEC_OPTS` in the sandboxes unless you set them here.
 
-To choose the first `qlty` limits, set each one high and run `umarell --only qlty`. It prints the number the limit can come down to:
+To choose the first `qlty` limits, set each one high and run `umarell --only qlty --verbose`. It prints the number the limit can come down to:
 
 ```
 Smells: 0, the limit is 197. It can come down to 10.

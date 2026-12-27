@@ -20,10 +20,11 @@ module Umarell
       ['--except TOOLS', Array, 'Run all but these tools (comma separated)'],
       ['--strict', 'Fail when an external tool is not installed'],
       ['-q', '--quiet', 'Print only failing tools and the summary'],
-      ['-f', '--format FORMAT', %i[text json], 'Output format: text (default) or json'],
+      ['--verbose', 'Print the output of passing tools too'],
+      ['-f', '--format FORMAT', %i[text json github], 'Output format: text (default), json or github'],
       ['-v', '--version', 'Show version', SHOW_VERSION]
     ].freeze
 
-    SUBCOMMAND = RUN.select { |option| option.grep(/\A--(base|quiet|format)\b/).any? }.freeze
+    SUBCOMMAND = RUN.select { |option| option.grep(/\A--(base|quiet|verbose|format)\b/).any? }.freeze
   end
 end

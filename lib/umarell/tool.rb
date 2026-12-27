@@ -2,6 +2,7 @@
 
 require 'json'
 
+require_relative 'clock'
 require_relative 'command'
 require_relative 'git'
 require_relative 'outcome'
@@ -22,11 +23,10 @@ module Umarell
 
     alias_method :advisory?, :advisory
 
-    # What happened to this tool for the request: skipped with nothing to check, run, or unable to run
+    # What happened to this tool for the request, and how long it took
     def run(request)
-      attempt(request)
-    rescue Git::Error, MissingBinary => error
-      Outcome.public_send(request.strict? ? :failed : :skipped, self, error.message)
+      started = Clock.now
+      outcome(request).with(seconds: Clock.since(started))
     end
 
     # The tool's one command on these paths. A leading dash would make a path an option
@@ -42,6 +42,13 @@ module Umarell
     end
 
     private
+
+    # Skipped with nothing to check, run, or unable to run
+    def outcome(request)
+      attempt(request)
+    rescue Git::Error, MissingBinary => error
+      Outcome.public_send(request.strict? ? :failed : :skipped, self, error.message)
+    end
 
     def attempt(request)
       target = targets.call(request)
@@ -63,14 +70,14 @@ module Umarell
     end
 
     def arguments(request)
-      options + (request.autofix? ? autofix_options : []) + (request.json? ? json_options : [])
+      options + (request.autofix? ? autofix_options : []) + (request.parsed? ? json_options : [])
     end
   end
 
-  # The analysis of a row that names none: its one command, with its offenses when JSON was asked for
+  # The analysis of a row that names none: its one command, with its offenses when they are read from its JSON
   Tool::COMMAND = lambda do |tool, request, paths|
     result = tool.command(request, paths).run
-    [request.json? ? result.with(offenses: tool.offenses(result.stdout)) : result]
+    [request.parsed? ? result.with(offenses: tool.offenses(result.stdout)) : result]
   end
 
   Tool::DEFAULTS = {

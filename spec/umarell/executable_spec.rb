@@ -81,7 +81,8 @@ describe 'umarell executable' do
       output, status = Open3.capture2e(environment, RbConfig.ruby, executable)
 
       expect(status.exitstatus).to eq(1)
-      expect(output).to include("rubocop: failed\nnoise\n").and end_with("1 failed, 4 passed, 7 skipped\n")
+      expect(output).to match(/rubocop: failed in \d+\.\ds\nnoise\n/)
+        .and match(/1 failed, 4 passed, 7 skipped in \d+\.\ds\n\z/)
     end
 
     it 'lists the tools and the subcommands in its help' do
@@ -115,10 +116,10 @@ describe 'umarell executable' do
       expect(output).not_to include("\e[")
     end
 
-    it 'prints nothing but the summary for passing tools with --quiet' do
+    it 'prints nothing but the summary for passing tools' do
       stub_tools('echo noise')
 
-      output, = Open3.capture2e(environment, RbConfig.ruby, executable, '--quiet')
+      output, = Open3.capture2e(environment, RbConfig.ruby, executable)
 
       expect(output).not_to include('noise')
       expect(output).to include('rubocop: passed')
@@ -140,10 +141,10 @@ describe 'umarell executable' do
       File.symlink(`which git`.chomp, File.join(bin, 'git'))
       commit_a_change_with_coverage
 
-      subcommand, = Open3.capture2e(environment, RbConfig.ruby, executable, 'coverage')
-      target, = Open3.capture2e(environment, RbConfig.ruby, executable, './coverage')
+      subcommand, = Open3.capture2e(environment, RbConfig.ruby, executable, 'coverage', '--verbose')
+      target, = Open3.capture2e(environment, RbConfig.ruby, executable, './coverage', '--verbose')
 
-      expect(subcommand).to include("checked\n").and end_with("coverage: passed\n")
+      expect(subcommand).to include("checked\n").and match(/coverage: passed in \d+\.\ds\n\z/)
       expect(target).to match(%r{analyzed .*\./coverage$})
     end
 

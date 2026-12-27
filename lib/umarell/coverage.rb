@@ -17,7 +17,7 @@ module Umarell
       return [Result.failure(NO_REPORT)] unless File.file?(REPORT)
 
       result = undercover(request)
-      [request.json? ? result.with(offenses: tool.offenses(result.stdout)) : result]
+      [request.parsed? ? result.with(offenses: tool.offenses(result.stdout)) : result]
     end
 
     # undercover reads the diff of tracked files only
@@ -29,7 +29,7 @@ module Umarell
     def arguments(request)
       files = request.files
       ['--compare', Changes.new(request.base).merge_base, '--simplecov', REPORT, '--no-hint',
-       *(['--include-files', files.join(',')] if files.any?), *(%w[--format json] if request.json?)]
+       *(['--include-files', files.join(',')] if files.any?), *(%w[--format json] if request.parsed?)]
     end
   end
 end

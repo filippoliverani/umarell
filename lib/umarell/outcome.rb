@@ -1,11 +1,12 @@
 # frozen_string_literal: true
 
+require_relative 'annotation'
 require_relative 'banner'
 require_relative 'command'
 
 module Umarell
   # What happened to one tool in a run: skipped for a reason, or run with these results
-  Outcome = Data.define(:tool, :skip_reason, :results) do
+  Outcome = Data.define(:tool, :skip_reason, :results, :seconds) do
     def self.skipped(tool, reason)
       new(tool:, skip_reason: reason, results: [])
     end
@@ -19,6 +20,10 @@ module Umarell
       new(tool:, skip_reason: nil, results:)
     end
 
+    def initialize(seconds: 0.0, **members)
+      super
+    end
+
     def name
       tool.name
     end
@@ -30,9 +35,9 @@ module Umarell
       tool.advisory? && offenses.any? ? :advisory : :passed
     end
 
-    # The line umarell prints for the tool, such as "erb_lint: skipped (no supported files)"
+    # The line umarell prints for the tool, such as "rubocop: failed in 1.5s"
     def to_s
-      skip_reason ? "#{name}: skipped (#{skip_reason})" : "#{name}: #{state}"
+      skip_reason ? "#{name}: skipped (#{skip_reason})" : "#{name}: #{state} in #{Banner.seconds(seconds)}"
     end
 
     def offenses
@@ -61,15 +66,30 @@ module Umarell
       %i[failed advisory].include?(state) ? transcript : []
     end
 
-    # The tool's entry in the JSON document; output only when a failure left no offense to show
-    def summary
-      status = state
-      return { name:, status: } unless status == :failed && offenses.empty?
+    # What a GitHub run prints for the tool: its line and one annotation per offense, or its digest without any
+    def annotated
+      lines = offenses.map { |offense| Annotation.new(level:, offense:).to_s }
+      lines.empty? ? digest : [line, *lines, '']
+    end
 
-      { name:, status:, output: failure_text }
+    # The tool's entry in the JSON document; seconds when it ran, output only when a failure left no offense to show
+    def summary
+      { name:, status: state, **timing, **failure }
     end
 
     private
+
+    def level
+      state == :failed ? 'error' : 'warning'
+    end
+
+    def timing
+      skip_reason ? {} : { seconds: seconds.round(1) }
+    end
+
+    def failure
+      state == :failed && offenses.empty? ? { output: failure_text } : {}
+    end
 
     def failure_text
       text = output

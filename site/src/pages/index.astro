@@ -99,7 +99,7 @@ const checks = [
         <div class="wrap split">
           <div class="prose">
             <h2>What a run prints</h2>
-            <p>Umarell runs the tools at the same time. Each one that printed something gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
+            <p>Umarell runs the tools at the same time. Each one that failed or has advisory findings gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
             <p>This run has <code>-m</code>, so it checks the one file that changed. Nine tools are skipped. Three of them, bundler-audit, brakeman and qlty, analyze only whole projects. The smells check found no <code>.qlty/qlty.toml</code>, and the other five had no file of their kind to check.</p>
           </div>
           <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("~~~~~~~ [Umarell]") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>

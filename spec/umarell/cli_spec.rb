@@ -6,7 +6,10 @@ require 'tmpdir'
 describe Umarell::CLI do
   let(:success) { Umarell::Result.new(status: 0, stdout: '', stderr: '') }
 
-  before { allow(Umarell::Command).to receive(:installed?).and_return(true) }
+  before do
+    allow(Umarell::Command).to receive(:installed?).and_return(true)
+    allow(Umarell::Clock).to receive(:now).and_return(0.0)
+  end
 
   around do |example|
     Dir.mktmpdir do |dir|
@@ -140,37 +143,62 @@ describe Umarell::CLI do
     summary = <<~SUMMARY
       ~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
       ~~~~~~~ [Umarell] brakeman: skipped (not a Rails application: no app folder)
-      ~~~~~~~ [Umarell] rubocop: failed
+      ~~~~~~~ [Umarell] rubocop: failed in 0.0s
       ~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-      ~~~~~~~ [Umarell] reek: passed
-      ~~~~~~~ [Umarell] trufflehog: passed
+      ~~~~~~~ [Umarell] reek: passed in 0.0s
+      ~~~~~~~ [Umarell] trufflehog: passed in 0.0s
       ~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
       ~~~~~~~ [Umarell] hadolint: skipped (no supported files)
       ~~~~~~~ [Umarell] actionlint: skipped (no supported files)
       ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
       ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
       ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-      ~~~~~~~ [Umarell] 1 failed, 2 passed, 9 skipped
+      ~~~~~~~ [Umarell] 1 failed, 2 passed, 9 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
       .to output(end_with(summary)).to_stdout
   end
 
-  it "says what is running, then prints each tool's output under its line" do
+  it 'prints nothing for a tool that passed' do
     tools = [Umarell::Tool.new(name: 'a_command'), Umarell::Tool.new(name: 'another_command')]
 
     expect { run_cli(Umarell::Request.new, { 'a_command' => success.with(stdout: "a.rb:1\n") }, tools) }
       .to output(<<~OUTPUT).to_stdout
         ~~~~~~~ [Umarell] Running 2 tools
 
-        ~~~~~~~ [Umarell] a_command: passed
+        ~~~~~~~ [Umarell] a_command: passed in 0.0s
+        ~~~~~~~ [Umarell] another_command: passed in 0.0s
+        ~~~~~~~ [Umarell] 2 passed in 0.0s
+      OUTPUT
+  end
+
+  it "prints a passing tool's output under its line with --verbose" do
+    tools = [Umarell::Tool.new(name: 'a_command'), Umarell::Tool.new(name: 'another_command')]
+
+    expect { run_cli(Umarell::Request.new(verbose: true), { 'a_command' => success.with(stdout: "a.rb:1\n") }, tools) }
+      .to output(<<~OUTPUT).to_stdout
+        ~~~~~~~ [Umarell] Running 2 tools
+
+        ~~~~~~~ [Umarell] a_command: passed in 0.0s
         a.rb:1
 
-        ~~~~~~~ [Umarell] a_command: passed
-        ~~~~~~~ [Umarell] another_command: passed
-        ~~~~~~~ [Umarell] 2 passed
+        ~~~~~~~ [Umarell] a_command: passed in 0.0s
+        ~~~~~~~ [Umarell] another_command: passed in 0.0s
+        ~~~~~~~ [Umarell] 2 passed in 0.0s
       OUTPUT
+  end
+
+  it 'shows the seconds each tool and the whole run took' do
+    tools = [Umarell::Tool.new(name: 'a_command'), Umarell::Tool.new(name: 'another_command')]
+    results = { 'a_command' => success.with(status: 1, stdout: "a.rb:1\n") }
+    allow(Umarell::Clock).to receive(:now).and_return(0.0, 1.0, 2.5, 3.0, 3.5, 4.5)
+
+    expect { run_cli(Umarell::Request.new(autofix: true), results, tools) }.to output(end_with(<<~SUMMARY)).to_stdout
+      ~~~~~~~ [Umarell] a_command: failed in 1.5s
+      ~~~~~~~ [Umarell] another_command: passed in 0.5s
+      ~~~~~~~ [Umarell] 1 failed, 1 passed in 4.5s
+    SUMMARY
   end
 
   it 'says why a tool failed when it printed nothing' do
@@ -180,10 +208,10 @@ describe Umarell::CLI do
       .to output(<<~OUTPUT).to_stdout
         ~~~~~~~ [Umarell] Running a_command
 
-        ~~~~~~~ [Umarell] a_command: failed
+        ~~~~~~~ [Umarell] a_command: failed in 0.0s
         exited with status 3 and printed nothing
 
-        ~~~~~~~ [Umarell] a_command: failed
+        ~~~~~~~ [Umarell] a_command: failed in 0.0s
       OUTPUT
   end
 
@@ -197,8 +225,8 @@ describe Umarell::CLI do
       end
     }
 
-    expect { run_cli(Umarell::Request.new, results) }
-      .to output(/rubocop: passed\nmet reek\n.*reek: passed\nmet rubocop\n/m).to_stdout
+    expect { run_cli(Umarell::Request.new(verbose: true), results) }
+      .to output(/rubocop: passed in 0\.0s\nmet reek\n.*reek: passed in 0\.0s\nmet rubocop\n/m).to_stdout
   end
 
   it 'runs the tools one after another with autofix' do
@@ -222,7 +250,7 @@ describe Umarell::CLI do
     status = nil
 
     expect { status = run_cli(request, results) }
-      .to output(/\A(?!.*all good).*rubocop: failed\na\.rb:1 offense\n/m).to_stdout
+      .to output(/\A(?!.*(Running|all good)).*rubocop: failed in 0\.0s\na\.rb:1 offense\n/m).to_stdout
     expect(status).to eq(1)
   end
 
@@ -237,7 +265,7 @@ describe Umarell::CLI do
       status = nil
 
       expect { status = run_cli(Umarell::Request.new, {}, tools) }
-        .to output(/^a\.rb:1 smells\n.*an_advisory: advisory\n\z/m).to_stdout
+        .to output(/^a\.rb:1 smells\n.*an_advisory: advisory in 0\.0s\n\z/m).to_stdout
       expect(status).to eq(0)
     end
 
@@ -245,7 +273,7 @@ describe Umarell::CLI do
       status = nil
 
       expect(document { status = run_cli(Umarell::Request.new(format: :json), {}, tools) }).to include(
-        'tools' => [{ 'name' => 'an_advisory', 'status' => 'advisory' }],
+        'tools' => [{ 'name' => 'an_advisory', 'status' => 'advisory', 'seconds' => 0.0 }],
         'offenses' => [{ 'tool' => 'an_advisory', 'file' => 'a.rb', 'line' => 1, 'rule' => 'Smell',
                          'message' => 'smells' }]
       )
@@ -254,14 +282,14 @@ describe Umarell::CLI do
 
     it 'prints advisory findings when quiet' do
       expect { run_cli(Umarell::Request.new(quiet: true), {}, tools) }
-        .to output(/an_advisory: advisory\na\.rb:1 smells\n/).to_stdout
+        .to output(/an_advisory: advisory in 0\.0s\na\.rb:1 smells\n/).to_stdout
     end
   end
 
   context 'with a selection of tools' do
     it 'runs only the tools --only names' do
       expect { run_cli(Umarell::Request.new(only: ['reek'])) }
-        .to output(/\A.*Running reek\n\n.*reek: passed\n\z/).to_stdout
+        .to output(/\A.*Running reek\n\n.*reek: passed in 0\.0s\n\z/).to_stdout
       expect(Umarell::Command).to have_received(:new).with('reek', anything)
       expect(Umarell::Command).not_to have_received(:new).with('rubocop', anything)
     end
@@ -355,11 +383,11 @@ describe Umarell::CLI do
             'message' => 'A#m performs a nil-check' }
         ),
         'tools' => [
-          { 'name' => 'bundler-audit', 'status' => 'passed' },
-          { 'name' => 'brakeman', 'status' => 'passed' },
-          { 'name' => 'rubocop', 'status' => 'failed' },
-          { 'name' => 'erb_lint', 'status' => 'passed' },
-          { 'name' => 'reek', 'status' => 'failed' },
+          { 'name' => 'bundler-audit', 'status' => 'passed', 'seconds' => 0.0 },
+          { 'name' => 'brakeman', 'status' => 'passed', 'seconds' => 0.0 },
+          { 'name' => 'rubocop', 'status' => 'failed', 'seconds' => 0.0 },
+          { 'name' => 'erb_lint', 'status' => 'passed', 'seconds' => 0.0 },
+          { 'name' => 'reek', 'status' => 'failed', 'seconds' => 0.0 },
           { 'name' => 'trufflehog', 'status' => 'skipped' },
           { 'name' => 'shellcheck', 'status' => 'skipped' },
           { 'name' => 'hadolint', 'status' => 'skipped' },
@@ -370,6 +398,16 @@ describe Umarell::CLI do
         ]
       )
       expect(run_cli(request, results)).to eq(1)
+    end
+
+    it 'puts the seconds of each tool that ran in the JSON document' do
+      tools = [Umarell::Tool.new(name: 'a_command'), Umarell::Tool.new(name: 'another_command')]
+      allow(Umarell::Clock).to receive(:now).and_return(0.0, 1.26, 2.0, 2.5)
+
+      expect(document { run_cli(Umarell::Request.new(autofix: true, format: :json), {}, tools) }.fetch('tools')).to eq(
+        [{ 'name' => 'a_command', 'status' => 'passed', 'seconds' => 1.3 },
+         { 'name' => 'another_command', 'status' => 'passed', 'seconds' => 0.5 }]
+      )
     end
 
     it 'asks each tool for JSON' do
@@ -385,7 +423,7 @@ describe Umarell::CLI do
       results = { 'reek' => success.with(status: 127, stderr: "umarell: reek: command not found\n") }
 
       expect(document_of(request, results).fetch('tools')).to include(
-        { 'name' => 'reek', 'status' => 'failed', 'output' => "umarell: reek: command not found\n" }
+        { 'name' => 'reek', 'status' => 'failed', 'seconds' => 0.0, 'output' => "umarell: reek: command not found\n" }
       )
       expect(run_cli(request, results)).to eq(1)
     end
@@ -394,7 +432,8 @@ describe Umarell::CLI do
       results = { 'bundler-audit' => success.with(status: 1) }
 
       expect(document_of(request, results).fetch('tools')).to include(
-        { 'name' => 'bundler-audit', 'status' => 'failed', 'output' => 'exited with status 1 and printed nothing' }
+        { 'name' => 'bundler-audit', 'status' => 'failed', 'seconds' => 0.0,
+          'output' => 'exited with status 1 and printed nothing' }
       )
     end
 
@@ -405,6 +444,49 @@ describe Umarell::CLI do
 
     def document_of(request, results = {})
       document { run_cli(request, results) }
+    end
+  end
+
+  context 'with GitHub annotations' do
+    let(:request) { Umarell::Request.new(rails: true, format: :github) }
+
+    it 'prints one annotation per offense, then the summary' do
+      results = { 'rubocop' => success.with(status: 1, stdout: fixture('rubocop.json')),
+                  'reek' => success.with(status: 2, stdout: fixture('reek.json')) }
+      status = nil
+
+      expect { status = run_cli(request, results) }.to output(
+        include("~~~~~~~ [Umarell] rubocop: failed in 0.0s\n" \
+                '::error file=a.rb,line=1,title=Style/FrozenStringLiteralComment::' \
+                "Missing frozen string literal comment.\n" \
+                "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
+                "~~~~~~~ [Umarell] reek: failed in 0.0s\n",
+                "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
+          .and(end_with("~~~~~~~ [Umarell] 2 failed, 3 passed, 7 skipped in 0.0s\n"))
+      ).to_stdout
+      expect(status).to eq(1)
+      expect(Umarell::Command).to have_received(:new)
+        .with('rubocop', %w[--force-exclusion --only-recognized-file-types --format json --no-display-cop-names ./])
+    end
+
+    it 'escapes what a workflow command cannot hold and warns for an advisory tool' do
+      offense = Umarell::Offense.new(tool: 'an_advisory', file: './a,b.rb', line: nil, rule: 'A:Rule',
+                                     message: "50% of\nit")
+      tools = [Umarell::Tool.new(name: 'an_advisory', advisory: true,
+                                 analysis: ->(*) { [success.with(offenses: [offense])] })]
+      status = nil
+
+      expect { status = run_cli(request, {}, tools) }
+        .to output(/^::warning file=a%2Cb\.rb,title=A%3ARule::50%25 of%0Ait$/).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'prints what a failed tool printed when it has no offense to annotate' do
+      results = { 'reek' => success.with(status: 127, stderr: "umarell: reek: command not found\n") }
+
+      expect { run_cli(request, results) }.to output(
+        /\A(?!.*^::).*reek: failed in 0\.0s\numarell: reek: command not found\n/m
+      ).to_stdout
     end
   end
 
@@ -429,7 +511,7 @@ describe Umarell::CLI do
       status = nil
 
       expect(document { status = run_cli(Umarell::Request.new(**selection, strict: true, format: :json)) }).to include(
-        'tools' => [{ 'name' => 'shellcheck', 'status' => 'failed',
+        'tools' => [{ 'name' => 'shellcheck', 'status' => 'failed', 'seconds' => 0.0,
                       'output' => 'umarell: shellcheck is not installed: ' \
                                   "https://github.com/koalaman/shellcheck#installing\n" }]
       )
@@ -530,7 +612,7 @@ describe Umarell::CLI do
       status = nil
 
       expect { status = run_cli(request, 'trufflehog' => found) }.to output(
-        /trufflehog: failed\ndeploy\.pem:1: \(PrivateKey\) unverified secret: ((?!BEGIN RSA).)*\z/m
+        /trufflehog: failed in 0\.0s\ndeploy\.pem:1: \(PrivateKey\) unverified secret: ((?!BEGIN RSA).)*\z/m
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -540,7 +622,7 @@ describe Umarell::CLI do
       request = Umarell::Request.new(files: ['a.rb'], selection: :targets, only: ['trufflehog'])
 
       expect { run_cli(request, 'trufflehog' => broken) }
-        .to output(/trufflehog: failed\nerror running scan\n/).to_stdout
+        .to output(/trufflehog: failed in 0\.0s\nerror running scan\n/).to_stdout
     end
 
     it 'hands shellcheck only the shell scripts' do
@@ -629,11 +711,18 @@ describe Umarell::CLI do
       status = nil
 
       expect(document { status = run_cli(Umarell::Request.for('./', only: ['qlty'], format: :json), qlty) }).to include(
-        'tools' => [{ 'name' => 'qlty', 'status' => 'failed' }],
+        'tools' => [{ 'name' => 'qlty', 'status' => 'failed', 'seconds' => 0.0 }],
         'offenses' => [{ 'tool' => 'qlty', 'file' => nil, 'line' => nil, 'rule' => 'smells',
                          'message' => 'Smells: 6, the limit is 1 (5 over)' }]
       )
       expect(status).to eq(1)
+    end
+
+    it 'annotates a finding that names no file' do
+      write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 1\n")
+
+      expect { run_cli(Umarell::Request.for('./', only: ['qlty'], format: :github), qlty) }
+        .to output(/^::error title=smells::Smells: 6, the limit is 1 \(5 over\)$/).to_stdout
     end
 
     it 'passes qlty at the limit' do
@@ -646,7 +735,7 @@ describe Umarell::CLI do
       YAML
       status = nil
 
-      expect { status = run_cli(Umarell::Request.for('./', only: ['qlty']), qlty) }
+      expect { status = run_cli(Umarell::Request.for('./', only: ['qlty'], verbose: true), qlty) }
         .to output(/Smells: 6, the limit is 6\n.*qlty: passed/m).to_stdout
       expect(status).to eq(0)
     end
@@ -679,7 +768,8 @@ describe Umarell::CLI do
       status = nil
 
       expect { status = run_cli(request, results) }.to output(
-        /^b\.rb:3: \(NilCheck\) A#m performs a nil-check$.*New code smells since main: \d+, advisory\n.*: advisory\n\z/m
+        /^b\.rb:3: \(NilCheck\) A#m performs a nil-check$.*New code smells since main: \d+, advisory
+.*: advisory in 0\.0s\n\z/m
       ).to_stdout
       expect(status).to eq(0)
     end
@@ -688,7 +778,7 @@ describe Umarell::CLI do
       edit_a_committed_file
 
       expect(document { run_cli(request.with(format: :json), results) }).to include(
-        'tools' => [{ 'name' => 'smells', 'status' => 'advisory' }],
+        'tools' => [{ 'name' => 'smells', 'status' => 'advisory', 'seconds' => 0.0 }],
         'offenses' => include({ 'tool' => 'smells', 'file' => 'b.rb', 'line' => 3, 'rule' => 'NilCheck',
                                 'message' => 'A#m performs a nil-check' })
       )
@@ -744,6 +834,14 @@ describe Umarell::CLI do
       expect(status).to eq(1)
     end
 
+    it 'annotates a changed line that has no covering spec' do
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.new(format: :github), { 'undercover' => uncovered }, tools) }
+        .to output(%r{^::error file=lib/tally\.rb,line=17,title=uncovered::}).to_stdout
+      expect(status).to eq(1)
+    end
+
     it 'lists a changed file no spec loaded, at the line each class and method starts' do
       unloaded = success.with(status: 1, stdout: fixture('undercover_unloaded.json'))
 
@@ -758,7 +856,7 @@ describe Umarell::CLI do
     it 'passes when every changed line is covered' do
       status = nil
 
-      expect { status = run_cli(Umarell::Request.new, {}, tools) }.to output(/coverage: passed\n\z/).to_stdout
+      expect { status = run_cli(Umarell::Request.new, {}, tools) }.to output(/coverage: passed in 0\.0s\n\z/).to_stdout
       expect(status).to eq(0)
       expect(Umarell::Command).to have_received(:new).with(
         'undercover', ['--compare', `git rev-parse main`.chomp, '--simplecov', 'coverage/coverage.json', '--no-hint']
@@ -769,7 +867,7 @@ describe Umarell::CLI do
       stub_const('ARGV', ['coverage'])
       allow(Umarell::Command).to receive(:new) { command_returning(success) }
 
-      expect { described_class.start }.to output(/coverage: passed\n\z/).to_stdout
+      expect { described_class.start }.to output(/coverage: passed in 0\.0s\n\z/).to_stdout
       expect(Umarell::Command).to have_received(:new).with('undercover', start_with('--compare'))
     end
 
@@ -793,7 +891,9 @@ describe Umarell::CLI do
       covered = success.with(stdout: '{"warnings":[]}')
 
       expect(document { run_cli(Umarell::Request.new(format: :json), { 'undercover' => covered }, tools) }).to eq(
-        'version' => Umarell::VERSION, 'tools' => [{ 'name' => 'coverage', 'status' => 'passed' }], 'offenses' => []
+        'version' => Umarell::VERSION,
+        'tools' => [{ 'name' => 'coverage', 'status' => 'passed', 'seconds' => 0.0 }],
+        'offenses' => []
       )
     end
 
@@ -835,15 +935,20 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
     it 'puts each surviving mutant in the JSON document' do
       expect(document { run_cli(Umarell::Request.new(format: :json), {}, tools) }).to include(
-        'tools' => [{ 'name' => 'mutations', 'status' => 'advisory' }],
+        'tools' => [{ 'name' => 'mutations', 'status' => 'advisory', 'seconds' => 0.0 }],
         'offenses' => [{ 'tool' => 'mutations', 'file' => 'lib/tally.rb', 'line' => 3, 'rule' => 'survived',
                          'message' => 'revert 1-line hunk' }]
       )
     end
 
     it 'passes when every mutant is killed' do
-      expect { run_cli(Umarell::Request.new, { 'bundle' => noticing }, tools) }
+      expect { run_cli(Umarell::Request.new(verbose: true), { 'bundle' => noticing }, tools) }
         .to output(/hunk: killed\nMutants: 1, survived: 0, unproven: 0, advisory\n\n.*mutations: passed/m).to_stdout
+    end
+
+    it 'prints only its summary line when every mutant is killed' do
+      expect { run_cli(Umarell::Request.new, { 'bundle' => noticing }, tools) }
+        .to output(/\A(?!.*hunk: killed).*mutations: passed in 0\.0s\n\z/m).to_stdout
     end
 
     it 'counts the changes that only delete lines, which it does not check' do
@@ -860,7 +965,7 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
     it 'says why it has no mutant when every change only deletes lines' do
       write_files('lib/tally.rb' => "class Tally\n  def up\n  end\nend\n")
 
-      expect { run_cli(Umarell::Request.new, {}, tools) }.to output(
+      expect { run_cli(Umarell::Request.new(verbose: true), {}, tools) }.to output(
         /Mutants: 0, .*\nChanges that only delete lines, not checked: 1\n.*mutations: passed/m
       ).to_stdout
     end

@@ -4,7 +4,7 @@
 
 - `bundle exec rake` (specs and RuboCop): `0 failures` and `no offenses detected`.
 - `bundle exec reek .`: read the printed line, `0 total warnings`. Give reek the path: without one it reads standard input in a non-interactive shell and reports nothing.
-- `bundle exec exe/umarell` exits 0. CI runs it.
+- `bundle exec exe/umarell` and `bundle exec exe/umarell --format github` exit 0. CI runs the second.
 - The site: `node --test site/*.test.mjs`, then `cd site && npm ci && npm run build`. Both exit 0.
 
 Reek runs on its defaults, with no `.reek.yml` and no `:reek:` comments. When it warns, change the shape of the code.

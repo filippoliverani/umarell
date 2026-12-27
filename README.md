@@ -74,7 +74,7 @@ Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell neve
 $ umarell -m
 ~~~~~~~ [Umarell] Running 12 tools
 
-~~~~~~~ [Umarell] rubocop: failed
+~~~~~~~ [Umarell] rubocop: failed in 1.5s
 Inspecting 1 file
 C
 
@@ -86,32 +86,32 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
-~~~~~~~ [Umarell] reek: failed
+~~~~~~~ [Umarell] reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
 ~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] rubocop: failed
+~~~~~~~ [Umarell] rubocop: failed in 1.5s
 ~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] reek: failed
-~~~~~~~ [Umarell] trufflehog: passed
+~~~~~~~ [Umarell] reek: failed in 1.0s
+~~~~~~~ [Umarell] trufflehog: passed in 0.9s
 ~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
 ~~~~~~~ [Umarell] hadolint: skipped (no supported files)
 ~~~~~~~ [Umarell] actionlint: skipped (no supported files)
 ~~~~~~~ [Umarell] zizmor: skipped (no supported files)
 ~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
 ~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped
+~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped in 1.6s
 ```
 
-A tool that printed something gets a line with its state, then its output. A tool that printed nothing, or was skipped, appears only in the summary. The summary lists every tool, and a run of several tools ends with the totals. With `-q`, umarell prints only the failed and advisory tools, then the summary.
+A tool that failed, and an advisory tool with findings, gets a line with its state, then its output. A tool that passed prints nothing and appears only in the summary, as a skipped one does. `--verbose` prints the output of passing tools too. The summary lists every tool with the seconds it took, and a run of several tools ends with the totals and the seconds of the whole run. The tools run at the same time, so the run takes about as long as its slowest tool. With `-q`, umarell also leaves out the `Running` line.
 
 The tools run at the same time, and each one prints when it and those before it have finished. With `-a` they run one after another.
 
 On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. The line is redrawn as tools end and is gone when the run is done. Umarell does not write it into a pipe or a file, nor when `TERM` is `dumb`.
 
-On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`.
+On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`. `FORCE_COLOR=1` colours them anywhere, for a CI log that renders colours, unless `NO_COLOR` is set.
 
 ### Which files each run checks
 
@@ -143,7 +143,8 @@ Options:
         --except TOOLS   Run all but these tools (comma separated)
         --strict         Fail when an external tool is not installed
     -q, --quiet          Print only failing tools and the summary
-    -f, --format FORMAT  Output format: text (default) or json
+        --verbose        Print the output of passing tools too
+    -f, --format FORMAT  Output format: text (default), json or github
     -v, --version        Show version
     -h, --help           Show this help
 
@@ -231,6 +232,14 @@ An external tool that is missing on the runner is skipped, and the job stays gre
 ```
 
 `--strict` also fails the tools that compare with the base when git cannot find it. Give `actions/checkout` a `fetch-depth: 0` to fetch the whole history.
+
+To see each finding on the pull request's diff, add `--format github`:
+
+```yaml
+- run: bundle exec umarell --strict --format github
+```
+
+[GitHub annotations](docs/github-annotations.md) describes what it prints.
 
 For one job per tool, name the tool in each:
 
