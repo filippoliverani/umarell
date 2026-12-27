@@ -6,6 +6,9 @@ require_relative 'git'
 require_relative 'spec_map'
 
 module Umarell
+  # A tool has nothing to check, and is skipped with the message as the reason
+  class NothingToCheck < StandardError; end
+
   # What one tool is pointed at for one request: paths, or the reason it has nothing to check
   Target = Data.define(:paths, :skip_reason) do
     def self.of(paths, empty: 'no supported files')
@@ -14,6 +17,11 @@ module Umarell
 
     def self.none(reason)
       new(paths: [], skip_reason: reason)
+    end
+
+    # Itself, for the caller that can only go on with something to check
+    def checked
+      skip_reason ? raise(NothingToCheck, skip_reason) : self
     end
   end
 

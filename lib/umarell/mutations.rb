@@ -7,6 +7,7 @@ require_relative 'mutation_check'
 require_relative 'sandbox'
 require_relative 'spec_coverage'
 require_relative 'spec_map'
+require_relative 'targets'
 
 module Umarell
   # Runs the specs against each change undone, in sandboxes, and reports the changes no spec noticed
@@ -29,7 +30,13 @@ module Umarell
     def analysis(_tool, request, paths, &)
       specs = SpecMap.given_specs(paths)
       mutants = Mutants.new(paths - specs, base: Changes.new(request.base).merge_base)
+      raise NothingToCheck, nothing_to_undo(mutants.deletions) if mutants.to_a.empty?
+
       [prove(mutants, specs, request.config.mutations, &)]
+    end
+
+    def nothing_to_undo(deletions)
+      "no change to undo#{", changes that only delete lines: #{deletions}" unless deletions.zero?}"
     end
 
     # What the specs say about the mutants, or that they prove nothing

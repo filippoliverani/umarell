@@ -1401,12 +1401,18 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
       ).to_stdout
     end
 
-    it 'says why it has no mutant when every change only deletes lines' do
+    it 'skips when every change only deletes lines, and counts them' do
       write_files('lib/tally.rb' => "class Tally\n  def up\n  end\nend\n")
 
-      expect { run_cli(Umarell::Request.new(verbose: true), {}, tools) }.to output(
-        /Mutants: 0, .*\nChanges that only delete lines, not checked: 1\n.*^mutations  passed/m
-      ).to_stdout
+      expect { run_cli(Umarell::Request.new, {}, tools) }
+        .to output(/^mutations  skipped  no change to undo, changes that only delete lines: 1$/).to_stdout
+    end
+
+    it 'skips when the change adds only comments' do
+      write_files('lib/tally.rb' => "class Tally\n  # Counts\n  def up\n    1\n  end\nend\n")
+
+      expect { run_cli(Umarell::Request.new, {}, tools) }
+        .to output(/^mutations  skipped  no change to undo$/).to_stdout
     end
 
     it 'skips with no changed source file' do

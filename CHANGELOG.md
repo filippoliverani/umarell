@@ -22,6 +22,7 @@
 - A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
 - Umarell's own lines start with `==> ` where they started with `~~~~~~~ [Umarell] `: the opening line, the line above a tool's output and the totals.
 - The summary is a table with one row per tool: name, state, then the seconds it took or the reason it was skipped. A script that matched `rubocop: failed` in the summary matches `^rubocop +failed` now, or reads `--format json`.
+- `umarell mutations` is skipped when the change leaves nothing to undo, as when it only deletes lines, and the summary says why. It passed, with `Mutants: 0`. In the JSON document its status is `skipped`.
 - `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.

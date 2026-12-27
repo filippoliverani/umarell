@@ -87,7 +87,7 @@ mutations  advisory  41.2s
 
 The check can take minutes. On a terminal the last line counts the changes it has tried, as in `waiting for mutations, 12 of 40 changes tried`. In a pipe or a file umarell prints nothing between `Running mutations` and the end.
 
-* `0`: the check ran, survivors or not, because they are advisory. A check that umarell skips, with no changed source file or no spec to run, exits 0 too.
+* `0`: the check ran, survivors or not, because they are advisory. A check that umarell skips, with no changed source file, no change to undo or no spec to run, exits 0 too.
 * `1`: the specs fail before any mutation. A mistyped `mutations.command` ends the same way.
 
 There is no time limit: when undoing a change makes the specs loop forever, the run does not end. Stop it with ctrl-c.
@@ -102,7 +102,16 @@ There is no time limit: when undoing a change makes the specs loop forever, the 
 
 In a new file it empties one method at a time instead of undoing the change.
 
-It leaves out a change that only deletes lines, or that adds only comments and blank lines, so `Mutants: 0` can also mean that there was nothing to undo. When it leaves out changes that only delete lines, a line below the totals counts them: `Changes that only delete lines, not checked: 2`. A run that finds nothing prints the totals and that line only with `--verbose`.
+It leaves out a change that only deletes lines, or that adds only comments and blank lines. When it leaves out changes that only delete lines, a line below the totals counts them: `Changes that only delete lines, not checked: 2`. A run that finds nothing prints the totals and that line only with `--verbose`.
+
+When no change is left to undo, umarell runs no spec and skips the check:
+
+```
+$ umarell mutations
+==> Running mutations
+
+mutations  skipped  no change to undo, changes that only delete lines: 2
+```
 
 ### Which specs it runs
 

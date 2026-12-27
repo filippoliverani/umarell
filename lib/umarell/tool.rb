@@ -52,9 +52,9 @@ module Umarell
     end
 
     def attempt(request, &)
-      target = targets.call(request)
-      reason = target.skip_reason
-      reason ? Outcome.skipped(self, reason) : analyze(request, target.paths, &)
+      analyze(request, targets.call(request).checked.paths, &)
+    rescue NothingToCheck => error
+      Outcome.skipped(self, error.message)
     end
 
     def analyze(request, paths, &)

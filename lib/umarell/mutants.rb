@@ -77,7 +77,9 @@ module Umarell
     end
 
     def to_a
-      @sources.flat_map { |path| @changes.new_file?(path) ? MethodBody.mutants(path) : hunk_mutants(path) }
+      @to_a ||= @sources.flat_map do |path|
+        @changes.new_file?(path) ? MethodBody.mutants(path) : hunk_mutants(path)
+      end
     end
 
     # How many changes get no mutant because they only delete lines
