@@ -8,11 +8,12 @@ module Umarell
     class Live < Text
       # Printed before any tool is done, so a long run is never a silent one
       def start(names)
-        puts Banner.running(names), ''
+        super
+        show([Banner.running(names), ''])
       end
 
       def report(outcome)
-        puts outcome.transcript
+        show(outcome.transcript)
       end
     end
   end

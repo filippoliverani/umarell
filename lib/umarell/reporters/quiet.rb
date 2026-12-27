@@ -7,7 +7,7 @@ module Umarell
     # Prints the output of failing and advisory tools only, then the summary
     class Quiet < Text
       def report(outcome)
-        puts outcome.digest
+        show(outcome.digest)
       end
     end
   end

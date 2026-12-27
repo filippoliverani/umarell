@@ -1,5 +1,17 @@
 # Changelog
 
+## [3.1.0] - 2026-12-27
+
+### Added
+
+- On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. It is redrawn as tools end and is gone when the run is done. A pipe, a file and a dumb terminal do not get it.
+- An unknown tool name or option names the closest one: `unknown tool: rubocp (did you mean rubocop?)`.
+
+### Changed
+
+- ctrl-c stops a run with `umarell: interrupted` and exit status 130. It printed a Ruby backtrace.
+- A mistyped option is reported on one line. The suggestion was on a second line, before the pointer to the help.
+
 ## [3.0.0] - 2026-12-27
 
 ### Breaking

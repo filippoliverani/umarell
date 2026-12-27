@@ -278,6 +278,11 @@ describe Umarell::CLI do
       expect(Umarell::Command).not_to have_received(:new)
     end
 
+    it 'names the closest tool to a mistyped one' do
+      expect { run_cli(Umarell::Request.new(only: %w[rubocp nope])) }
+        .to abort_with("umarell: unknown tool: rubocp (did you mean rubocop?), nope, see 'umarell --help'\n")
+    end
+
     it 'aborts on an unknown tool given to --except' do
       expect { run_cli(Umarell::Request.new(except: ['nope'])) }.to abort_with(/unknown tool: nope/)
       expect(Umarell::Command).not_to have_received(:new)
@@ -961,6 +966,14 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
   # Runs the CLI with every command replaced by a double; results maps a command name to what it returns, or to
   # a callable that gets the command's arguments and options
+  it 'stops on ctrl-c with the status a shell gives an interrupted command' do
+    status = nil
+
+    expect { status = run_cli(Umarell::Request.new(only: ['reek']), { 'reek' => ->(*) { raise Interrupt } }) }
+      .to output("\numarell: interrupted\n").to_stderr.and output("~~~~~~~ [Umarell] Running reek\n\n").to_stdout
+    expect(status).to eq(130)
+  end
+
   def run_cli(request, results = {}, tools = Umarell::TOOLS)
     allow(Umarell::Command).to receive(:new) do |name, *arguments, **options|
       command_returning(results.fetch(name, success), *arguments, options)

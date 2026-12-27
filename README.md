@@ -109,6 +109,8 @@ A tool that printed something gets a line with its state, then its output. A too
 
 The tools run at the same time, and each one prints when it and those before it have finished. With `-a` they run one after another.
 
+On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. The line is redrawn as tools end and is gone when the run is done. Umarell does not write it into a pipe or a file, nor when `TERM` is `dumb`.
+
 On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`.
 
 ### Which files each run checks
@@ -158,6 +160,7 @@ Commands, each with its own --help:
 
 * `0`: no tool failed, or `-m`, `--changed` or the targets hold no files.
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
+* `130`: you stopped the run with ctrl-c.
 
 A skipped tool does not fail the run, and neither does an advisory one: `smells` prints what it found and leaves the exit status alone. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
 

@@ -79,6 +79,8 @@ module Umarell
 
   # The class responsible of handling command line logic
   class CLI
+    # The exit status of a run stopped with ctrl-c, as a shell reports it
+    INTERRUPTED = 130
     NOTHING = { modified: 'no modified files', changed: 'no changed files', targets: 'no files in the targets' }.freeze
 
     # Runs the subcommand the first argument names, or every tool; returns the process exit status
@@ -98,12 +100,19 @@ module Umarell
 
     # Entry point to start the application; returns the process exit status
     def run
-      outcomes = analyze
-      reporter.finish(outcomes)
-      outcomes.map(&:state).include?(:failed) ? 1 : 0
+      finish(analyze)
+    rescue Interrupt
+      # Not warn, which says nothing under ruby -W0. The line break ends the line the terminal echoed ^C on
+      $stderr.print "\numarell: interrupted\n"
+      INTERRUPTED
     end
 
     private
+
+    def finish(outcomes)
+      reporter.finish(outcomes)
+      outcomes.map(&:state).include?(:failed) ? 1 : 0
+    end
 
     # One outcome per tool; none when a selection of files was asked for and holds none
     def analyze
@@ -125,11 +134,17 @@ module Umarell
     # Starts the tool and returns what waits for its outcome. With autofix the wait itself runs it, so the tools
     # run one after another: rubocop and erb_lint both rewrite files
     def start(tool)
-      run = -> { tool.run(request) }
+      run = -> { done(tool.run(request)) }
       return run if request.autofix?
 
       # The wait raises what the tool raised, so the thread does not print it too
       Thread.new(&run).tap { |thread| thread.report_on_exception = false }.method(:value)
+    end
+
+    # Tells the reporter as soon as the tool ends, before the tools above it in the table have been reported
+    def done(outcome)
+      reporter.done(outcome.name)
+      outcome
     end
 
     def report(outcome)

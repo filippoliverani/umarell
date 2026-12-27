@@ -15,6 +15,8 @@ module Umarell
 
       def start(_names); end
 
+      def done(_name); end
+
       def report(outcome)
         @tools << outcome.summary
         @offenses.concat(outcome.offenses.map(&:to_h))

@@ -61,6 +61,13 @@ describe Umarell::Arguments do
       .and raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
   end
 
+  it 'names the closest option to a mistyped one' do
+    ARGV.replace(['--frmat=json'])
+
+    expect { arguments.parse }
+      .to abort_with("umarell: invalid option: --frmat (did you mean --format?), see 'umarell --help'\n")
+  end
+
   it 'exits with an error if an option gets an unexpected value' do
     ARGV.replace(['--autofix=yes'])
 

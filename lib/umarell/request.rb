@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'config'
+require_relative 'suggestion'
 
 module Umarell
   # What one run was asked to analyze, and how
@@ -48,7 +49,7 @@ module Umarell
       return '--only and --except cannot be used together' if only.any? && except.any?
 
       unknown = (only + except) - names
-      "unknown tool: #{unknown.join(', ')}" if unknown.any?
+      "unknown tool: #{unknown.map { |name| name + Suggestion.for(name, names) }.join(', ')}" if unknown.any?
     end
 
     def json?

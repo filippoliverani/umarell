@@ -7,6 +7,7 @@ require_relative 'changes'
 require_relative 'named_paths'
 require_relative 'options'
 require_relative 'request'
+require_relative 'suggestion'
 
 module Umarell
   # The class responsible of parsing command line arguments
@@ -47,8 +48,16 @@ module Umarell
 
     def parse_options
       @parser.parse!(into: chosen)
+    rescue OptionParser::InvalidOption => error
+      abort "umarell: invalid option: #{unknown_switch(error.args.first)}, see 'umarell --help'"
     rescue OptionParser::ParseError => error
       abort "umarell: #{error.message}, see 'umarell --help'"
+    end
+
+    # The switch as it was typed, and the closest one the parser knows
+    def unknown_switch(argument)
+      switch = argument.split('=').first
+      switch + Suggestion.for(switch, @parser.top.long.keys.map { |name| "--#{name}" })
     end
 
     def show_help(_value)
