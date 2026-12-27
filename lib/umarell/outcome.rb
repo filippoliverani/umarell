@@ -73,8 +73,12 @@ module Umarell
 
     # What a GitHub run prints for the tool: its line and one annotation per offense, or its digest without any
     def annotated
-      lines = offenses.map { |offense| Annotation.new(level:, offense:).to_s }
-      lines.empty? ? digest : [line, *lines, '']
+      itemized(offenses.map { |offense| Annotation.new(level:, offense:).to_s })
+    end
+
+    # What a compact run prints for the tool: its line and one line per offense, or its digest without any
+    def listed
+      itemized(offenses.map(&:to_s))
     end
 
     # The tool's entry in the JSON document; seconds when it ran, output only when a failure left no offense to show
@@ -83,6 +87,11 @@ module Umarell
     end
 
     private
+
+    # The tool's line and these below it, or its digest without any
+    def itemized(lines)
+      lines.empty? ? digest : [line, *lines, '']
+    end
 
     def level
       state == :failed ? 'error' : 'warning'

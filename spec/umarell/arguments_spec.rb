@@ -82,12 +82,19 @@ describe Umarell::Arguments do
     expect(arguments.parse.format).to eq(:github)
   end
 
-  it 'rejects an unknown format' do
+  it 'accepts --format compact' do
+    ARGV.replace(['--format', 'compact'])
+
+    expect(arguments.parse.format).to eq(:compact)
+  end
+
+  it 'names the valid formats for an unknown one' do
     ARGV.replace(['--format', 'xml'])
 
-    expect { arguments.parse }
-      .to output(/invalid argument/).to_stderr
-      .and raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
+    expect { arguments.parse }.to abort_with(
+      'umarell: invalid argument: --format xml (use text, json, github or compact), ' \
+      "see 'umarell --help'\n"
+    )
   end
 
   it 'prints the version and exits' do

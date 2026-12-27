@@ -9,6 +9,7 @@ require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
 require_relative 'quality_limits'
+require_relative 'reporters/compact'
 require_relative 'reporters/github'
 require_relative 'reporters/json'
 require_relative 'reporters/live'
@@ -92,7 +93,7 @@ module Umarell
     NOTHING = { modified: 'no modified files', changed: 'no changed files', targets: 'no files in the targets' }.freeze
     # What prints the run, by Request#reporting
     REPORTERS = {
-      github: Reporters::Github, json: Reporters::Json,
+      compact: Reporters::Compact, github: Reporters::Github, json: Reporters::Json,
       quiet: Reporters::Text, verbose: Reporters::Verbose, text: Reporters::Live
     }.freeze
 

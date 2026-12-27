@@ -53,7 +53,7 @@ module Umarell
     rescue OptionParser::InvalidOption => error
       abort "umarell: invalid option: #{unknown_switch(error.args.first)}, see 'umarell --help'"
     rescue OptionParser::ParseError => error
-      abort "umarell: #{error.message}, see 'umarell --help'"
+      abort "umarell: #{error.message}#{Options.hint(error)}, see 'umarell --help'"
     end
 
     # The switch as it was typed, and the closest one the parser knows

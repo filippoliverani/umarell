@@ -504,6 +504,60 @@ describe Umarell::CLI do
     end
   end
 
+  context 'with compact output' do
+    let(:request) { Umarell::Request.new(rails: true, format: :compact) }
+
+    it 'prints one line per offense under its tool, then the summary' do
+      results = { 'rubocop' => success.with(status: 1, stdout: fixture('rubocop.json')),
+                  'reek' => success.with(status: 2, stdout: fixture('reek.json')) }
+      status = nil
+
+      expect { status = run_cli(request, results) }.to output(
+        include("==> rubocop: failed in 0.0s\n" \
+                "a.rb:1: (Style/FrozenStringLiteralComment) Missing frozen string literal comment.\n" \
+                "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
+                "==> reek: failed in 0.0s\n",
+                "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
+          .and(end_with("==> 2 failed, 3 passed, 9 skipped in 0.0s\n"))
+      ).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it 'lists the findings of an advisory tool' do
+      tools = advisory_with(file: 'a.rb', line: nil, rule: 'a-rule', message: 'look')
+      status = nil
+
+      expect { status = run_cli(request, {}, tools) }
+        .to output(/^==> an_advisory: advisory in 0\.0s\na\.rb: \(a-rule\) look$/).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'prints a finding on one line when its message has several' do
+      tools = advisory_with(file: 'a.rb', line: 2, rule: 'Lint/Syntax', message: "bad token\n(Ruby 2.7)")
+
+      expect { run_cli(request, {}, tools) }
+        .to output(%r{^a\.rb:2: \(Lint/Syntax\) bad token \(Ruby 2\.7\)$}).to_stdout
+    end
+
+    it 'starts the line of a finding without a file with its rule' do
+      expect { run_cli(request, {}, advisory_with(file: nil, line: nil, rule: 'smells', message: 'Smells: 6')) }
+        .to output(/^\(smells\) Smells: 6$/).to_stdout
+    end
+
+    it 'prints what a failed tool printed when it has no offense to list' do
+      results = { 'reek' => success.with(status: 127, stderr: "umarell: reek: command not found\n") }
+
+      expect { run_cli(request, results) }
+        .to output(/reek: failed in 0\.0s\numarell: reek: command not found\n/).to_stdout
+    end
+
+    # An advisory tool with one offense
+    def advisory_with(**offense)
+      result = success.with(offenses: [Umarell::Offense.new(tool: 'an_advisory', **offense)])
+      [Umarell::Tool.new(name: 'an_advisory', advisory: true, analysis: ->(*) { [result] })]
+    end
+  end
+
   context 'with an external tool that is not installed' do
     before { allow(Umarell::Command).to receive(:installed?) { |name| name != 'shellcheck' } }
 

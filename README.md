@@ -115,6 +115,18 @@ On a terminal the last line of a text run names the tools umarell is still waiti
 
 On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`. `FORCE_COLOR=1` colours them anywhere, for a CI log that renders colours, unless `NO_COLOR` is set.
 
+`--format compact` prints each finding on one line, as `file:line: (rule) message`, under the line of its tool. A `qlty` finding has no file, so its line starts with the rule. For the run above:
+
+```
+==> rubocop: failed in 1.5s
+app/models/post.rb:11: (Style/Sample) Use `sample` instead of `shuffle.first`.
+
+==> reek: failed in 1.0s
+app/models/post.rb:11: (NilCheck) Post#byline performs a nil-check
+```
+
+The opening line and the summary are those of a text run. `-q` and `--verbose` change nothing in this format.
+
 ### Which files each run checks
 
 `-m` picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
@@ -147,7 +159,7 @@ Options:
         --strict         Fail when an external tool is not installed
     -q, --quiet          Print only failing tools and the summary
         --verbose        Print the output of passing tools too
-    -f, --format FORMAT  Output format: text (default), json or github
+    -f, --format FORMAT  Output format: text (default), json, github or compact
     -v, --version        Show version
     -h, --help           Show this help
 

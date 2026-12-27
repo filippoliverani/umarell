@@ -19,7 +19,7 @@ Options:
         --strict         Fail when an external tool is not installed
     -q, --quiet          Print only failing tools and the summary
         --verbose        Print the output of passing tools too
-    -f, --format FORMAT  Output format: text (default), json or github
+    -f, --format FORMAT  Output format: text (default), json, github or compact
     -v, --version        Show version
     -h, --help           Show this help
 
