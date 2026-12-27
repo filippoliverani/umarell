@@ -134,9 +134,9 @@ module Umarell
       Target.of(request.files.select { |path| shell_script?(path) })
     end
 
-    # git grep matches any line of a file, and exits 1 when nothing matches
+    # git grep matches any line of a file
     def tracked_shell_scripts(project)
-      Git.list('grep', '-lIzE', SHEBANG, chdir: project, statuses: [0, 1])
+      Git.grep('-IE', SHEBANG, chdir: project)
          .select { |path| shell_script?(File.join(project, path)) }
     end
 

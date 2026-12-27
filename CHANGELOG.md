@@ -26,6 +26,7 @@
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.
 - `umarell mutations` undoes each edit on its own when git's `diff.interHunkContext` is set. It undid edits close to each other as one. It also undoes the edits in a file that `.gitattributes` marks `-diff`, where it found none.
+- shellcheck finds the project's shell scripts when git's `grep.fullName`, `submodule.recurse` or `color.ui=always` is set. With the first it was skipped for a project in a subfolder of its repository, with the second it checked the scripts of submodules, and with the third it was always skipped.
 - ctrl-c stops a run with `umarell: interrupted` and exit status 130. It printed a Ruby backtrace.
 - A mistyped option is reported on one line. The suggestion was on a second line, before the pointer to the help.
 

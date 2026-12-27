@@ -636,6 +636,39 @@ describe Umarell::CLI do
       expect(Umarell::Command).to have_received(:new).with('shellcheck', ['bin/greet'], chdir: './')
     end
 
+    it 'finds the shell scripts of a project in a subfolder when the git configuration prints full names' do
+      write_files('app/bin/greet' => "#!/bin/sh\n")
+      commit_all
+      git('config', 'grep.fullName', 'true')
+
+      run_cli(Umarell::Request.new(project: 'app'))
+
+      expect(Umarell::Command).to have_received(:new).with('shellcheck', ['bin/greet'], chdir: 'app')
+    end
+
+    it 'finds the shell scripts when the git configuration colours every output' do
+      write_files('bin/greet' => "#!/bin/sh\n")
+      commit_all
+      git('config', 'color.ui', 'always')
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with('shellcheck', ['bin/greet'], chdir: './')
+    end
+
+    it 'leaves the shell scripts of a submodule out when the git configuration recurses into it' do
+      write_files('bin/greet' => "#!/bin/sh\n", 'gem/bin/build' => "#!/bin/sh\n",
+                  '.gitmodules' => "[submodule \"gem\"]\n  path = gem\n  url = ./gem\n")
+      Dir.chdir('gem') { init_repository && commit_all }
+      commit_all
+      git('config', 'submodule.gem.url', './gem')
+      git('config', 'submodule.recurse', 'true')
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with('shellcheck', ['bin/greet'], chdir: './')
+    end
+
     it 'skips shellcheck when the project has no shell script' do
       write_files('a.rb' => '')
       commit_all
