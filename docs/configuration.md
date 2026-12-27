@@ -34,6 +34,8 @@ To choose the first `qlty` limits, set each one high and run `umarell --only qlt
 Smells: 0, the limit is 197. It can come down to 10.
 ```
 
+The paths in `copy` and `link` must be inside the project.
+
 An unknown key or a value of the wrong kind stops the run with a message:
 
 ```

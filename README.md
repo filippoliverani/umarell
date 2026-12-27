@@ -10,7 +10,12 @@ It gives you (*unwanted?*) advice on your code just like an [old Italian man wat
 
 ## Why
 
-One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. When you install the [external tools](#external-tools), the same command also looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits. Two checks of its own need nothing installed: `cassettes` looks for credentials recorded in VCR cassettes, and `escapes` lists the suppressions a change adds. Each tool keeps its own configuration, and the exit status tells you whether any of them complained.
+One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. Each tool keeps its own configuration, and the exit status tells you whether any of them failed.
+
+The same command runs more checks:
+
+* When you install the [external tools](#external-tools), it looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits.
+* [Two checks of its own](#umarells-own-checks) need nothing installed: `cassettes` looks for credentials recorded in VCR cassettes, and `escapes` lists the suppressions a change adds.
 
 Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices.
 
@@ -60,13 +65,15 @@ Run `umarell` in the project's root directory, or give it one or more targets:
 | `umarell --changed lib` | the files changed since the default branch, under `lib` |
 | `umarell --changed --base origin/parent` | the files changed since another branch |
 | `umarell app/models/post.rb` | one file |
-| `umarell a.rb b.rb lib` | two files and every file under `lib` |
-| `umarell /path/to/ruby-application` | another directory |
+| `umarell a.rb b.rb lib` | two files and every file under `lib`, hidden ones left out |
+| `umarell /path/to/ruby-application` | the project in another folder |
 | `umarell --only rubocop,reek` | the project, with these tools only |
 | `umarell --except reek` | the project, with every other tool |
 | `umarell --strict` | the project, and fails when an external tool cannot run |
 
-Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell never rewrites your files. With it, rubocop applies only the corrections it considers safe.
+A single folder counts as a project of its own, so `umarell lib` makes bundler-audit look for `lib/Gemfile.lock` and fail. To check the code in one folder, name the tools too: `umarell --only rubocop,reek lib`.
+
+Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell never rewrites your files. With it, rubocop applies only the corrections it considers safe. Add `--verbose` as well to see what rubocop corrected.
 
 ### Sample output
 
@@ -107,15 +114,27 @@ escapes        passed   0.1s
 ==> 2 failed, 2 passed, 10 skipped in 1.6s
 ```
 
-A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed prints nothing and appears only in the summary, as a skipped one does. `--verbose` prints the output of passing tools too. The summary is a table with one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run. The tools run at the same time, so the run takes about as long as its slowest tool. With `-q`, umarell also leaves out the `Running` line.
+A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed appears only in the summary, as a skipped one does. The summary has one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run.
 
-The tools run at the same time, and each one prints when it and those before it have finished. With `-a` they run one after another.
+* `--verbose` prints the output of passing tools too.
+* `-q` also leaves out the `Running` line. It does not go together with `--verbose`.
 
-On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. The line is redrawn as tools end and is gone when the run is done. Umarell does not write it into a pipe or a file, nor when `TERM` is `dumb`.
+The tools run at the same time, so the run takes about as long as its slowest tool. Each one prints when it and those before it have finished. With `-a` they run one after another.
 
-On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`. `FORCE_COLOR=1` colours them anywhere, for a CI log that renders colours, unless `NO_COLOR` is set.
+On a terminal, every format but `json` adds two things that umarell leaves out of a pipe or a file, and when `TERM` is `dumb`:
 
-`--format compact` prints each finding on one line, as `file:line: (rule) message`, under the line of its tool. A `qlty` finding has no file, so its line starts with the rule. For the run above:
+* The last line names the tools it is still waiting for, such as `waiting for brakeman, smells`. The line is gone when the run is done.
+* Colours show the state: red for failed, yellow for advisory, green for passed, dim for skipped. `NO_COLOR` turns them off. `FORCE_COLOR=1` turns them on anywhere, for a CI log that renders colours, unless `NO_COLOR` is set.
+
+### Output formats
+
+`--format` takes `text`, the default, or one of these:
+
+* `json` prints [one JSON document](docs/json-output.md), for a script or a coding agent.
+* `github` prints [GitHub annotations](docs/github-annotations.md), which show on the pull request's diff.
+* `compact` prints one line per finding.
+
+A `compact` line reads `file:line: (rule) message`, under the line of its tool. A `qlty` finding has no file, so its line starts with the rule. For the run in [Sample output](#sample-output):
 
 ```
 ==> rubocop: failed in 1.5s
@@ -132,6 +151,8 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 `-m` picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
 
 `--changed` adds the files your branch committed since it left the base. The base is `origin/HEAD`, else `origin/main`, else `main`. On a stacked branch, name the branch below yours with `--base`. `-m` and `--changed` do not go together.
+
+`--base` without `--changed` does not choose the files. It names the base for `smells` and `escapes`, and for trufflehog on a whole project.
 
 With `-m`, `--changed`, a file or several targets, umarell skips bundler-audit, brakeman and qlty, because they analyze whole projects. The other tools get only the files they support.
 
@@ -215,16 +236,12 @@ To confirm that a secret is live, trufflehog sends it to the service it belongs 
 
 ### Umarell's own checks
 
-These need nothing installed. Both are advisory.
+These need nothing installed. Both are advisory. [Umarell's own checks](docs/checks.md) lists what each one reports.
 
 | Check | Looks for | Configuration file |
 | --- | --- | --- |
 | `cassettes` | credentials, cookies and failed recordings in VCR cassettes | none |
 | `escapes` | suppressions the selected files add since the base | none |
-
-A cassette is a YAML file git does not ignore with an `http_interactions` key. `cassettes` lists a request header whose name says it carries a credential (`Authorization`, `Cookie`, or a name with `key`, `token`, `secret` or `signature`) and whose value has no `<PLACEHOLDER>` such as VCR's `filter_sensitive_data` writes, a recorded `Set-Cookie` response header, a response with status 0, and a cassette with no interactions. It loads each file as plain data and never prints a header's value. It does not look for credentials in request URIs or in bodies.
-
-`escapes` lists the lines the change adds that silence a tool: a `rubocop:disable`, `rubocop:todo`, `:reek:`, `:nocov:`, `simplecov:disable`, `shellcheck disable=`, `hadolint ignore=`, `zizmor: ignore`, `erblint:disable` or `trufflehog:ignore` comment. It also lists lines added to `.rubocop_todo.yml`, `config/brakeman.ignore` or `.bundler-audit.yml`, comments aside, and a Qlty limit raised or removed in `.umarell.yml`. A line that moved or was edited counts as added. When `-m` or `--changed` selects a deleted `.umarell.yml`, its limits count as removed.
 
 ## Subcommands
 
@@ -286,7 +303,7 @@ steps:
 
 ## Use with coding agents
 
-Paste this line into the project's `AGENTS.md`:
+Paste this paragraph into the project's `AGENTS.md`:
 
 ```
 Before finishing a change, run `bundle exec umarell -m --format json`. Exit status 0 means no analyzer failed; otherwise fix each entry of `offenses` (`file`, `line`, `rule`, `message`), or what a failed tool's `output` says, and run it again.

@@ -11,11 +11,13 @@ They take `--base`, `-q`, `--verbose`, `-f` and `-h`, which work as in [Options]
 
 They need a git repository and a base to compare with, and stop with exit status 1 without them.
 
+When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
+
 ## umarell coverage
 
 Runs [undercover](https://github.com/grodowski/undercover) on the project's SimpleCov report and fails when a changed line or branch was not run by any spec. With paths, it checks only the changes in those files.
 
-Make SimpleCov write the report, at the top of `spec/spec_helper.rb`:
+SimpleCov and undercover come with umarell. Make SimpleCov write the report, at the top of `spec/spec_helper.rb`:
 
 ```ruby
 require 'simplecov'
@@ -55,8 +57,6 @@ Undercover finished in 0.0168s
 coverage  failed  0.8s
 ```
 
-When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
-
 * `0`: every changed line that can run was run, or nothing changed.
 * `1`: a changed line was not run, there is no `coverage/coverage.json`, or the report is older than a changed Ruby file.
 
@@ -85,12 +85,12 @@ Mutants: 1, survived: 1, unproven: 0, advisory
 mutations  advisory  41.2s
 ```
 
-When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
-
 The check can take minutes. On a terminal the last line counts the changes it has tried, as in `waiting for mutations, 12 of 40 changes tried`. In a pipe or a file umarell prints nothing between `Running mutations` and the end.
 
-* `0`: the check ran, survivors or not. They are advisory.
-* `1`: the specs fail before any mutation.
+* `0`: the check ran, survivors or not, because they are advisory. A check that umarell skips, with no changed source file or no spec to run, exits 0 too.
+* `1`: the specs fail before any mutation. A mistyped `mutations.command` ends the same way.
+
+There is no time limit: when undoing a change makes the specs loop forever, the run does not end. Stop it with ctrl-c.
 
 ### Before the first run
 
@@ -113,7 +113,14 @@ It leaves out a change that only deletes lines, or that adds only comments and b
 | | `app/models/post.rb` | `spec/models/post_spec.rb` |
 | | `app/controllers/posts_controller.rb` | `spec/controllers/posts_controller_spec.rb` and `spec/requests/posts_controller_spec.rb` |
 
-To choose the files yourself, name the sources and the specs: `umarell mutations lib/tally.rb spec/tally_spec.rb`.
+To choose the files yourself, name the sources and the specs, as files or folders: `umarell mutations lib/tally.rb spec/tally_spec.rb`. Umarell does not look up the specs of the sources you name. Without any spec it checks nothing and exits 0:
+
+```
+$ umarell mutations lib/tally.rb
+==> Running mutations
+
+mutations  skipped  no specs to run the mutants against
+```
 
 To run only the specs that reach each mutant, add this line after `SimpleCov.start`, ignore `coverage` in git too, and run the specs before the check:
 

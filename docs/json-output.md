@@ -28,17 +28,40 @@
 }
 ```
 
+## Tools
+
 * `status` is `passed`, `failed`, `skipped` or `advisory`. An advisory tool has offenses to look at and does not fail the run.
-* A tool that ran has `seconds`, the time it took, rounded to one decimal. A skipped tool has none.
-* A failed tool with no offense to list has an `output` field with what it printed. When the project has no `Gemfile.lock`, bundler-audit prints nothing in this format, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
-* When umarell stops before any tool starts, for example on an invalid option or a target that does not exist, it prints its message to standard error and no document.
-* bundler-audit's offenses have `Gemfile.lock` as `file` and `null` as `line`. Those of `qlty` have `null` for both, and the limit's key as `rule`. Those of `cassettes` have `null` as `line`; their rule is `credential-header`, `set-cookie`, `status-0`, `no-interactions` or `unreadable`.
-* The rule of an `escapes` offense is the tool it silences, such as `rubocop`. A raised Qlty limit has `.umarell.yml` as `file` and `null` as `line`.
-* trufflehog's offenses name the detector and the line, never the secret.
-* The subcommands print the same document with one entry in `tools`. The rule of a `coverage` offense is `uncovered`. The rule of a `mutations` offense is `survived`, `survived-uncovered` when no spec process ran the lines, or `unproven` when the specs fail in the copy without the mutation too.
-* A `coverage` offense has the uncovered line as `line`. SimpleCov counts no lines in a changed file no spec loaded, so there `line` is where each class or method starts.
-* With a directory target (`umarell some/app --format json`), brakeman's `file` is relative to that directory and the paths from rubocop, erb_lint and reek are relative to the current directory. The paths from trufflehog, shellcheck, hadolint, actionlint and zizmor are relative to the target.
-* When `-m` or `--changed` finds no files, umarell exits 0 and the document has empty lists: `{"version":"3.0.0","tools":[],"offenses":[]}`.
+* `seconds` is the time the tool took, rounded to one decimal. A skipped tool has none, and the document does not say why it was skipped: a text run does.
+* `output` is what a failed tool printed, and is there only when the tool has no offense to list. When the project has no `Gemfile.lock`, bundler-audit prints nothing in this format, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
+
+When `-m` or `--changed` finds no files, umarell exits 0 and both lists are empty: `{"version":"3.0.0","tools":[],"offenses":[]}`.
+
+When umarell stops before any tool starts, for example on an invalid option or a target that does not exist, it prints its message to standard error and no document.
+
+## Offenses
+
+Every offense has `tool`, `file`, `line`, `rule` and `message`. These tools fill them in their own way:
+
+| Tool | `file` and `line` | `rule` |
+| --- | --- | --- |
+| bundler-audit | `Gemfile.lock` and `null` | the advisory's id, or `insecure_source` |
+| trufflehog | where the secret is | the detector; the secret is never in the document |
+| `qlty` | `null` and `null` | the limit's key, such as `smells` |
+| `cassettes` | the cassette and `null` | one of [its rules](checks.md#cassettes) |
+| `escapes` | the added line; `.umarell.yml` and `null` for a Qlty limit | the tool it silences, such as `rubocop` |
+| `coverage` | the uncovered line | `uncovered` |
+| `mutations` | where the change starts | `survived`, `survived-uncovered` when no spec process ran the lines, or `unproven` when the specs fail in the copy without the mutation too |
+
+SimpleCov counts no lines in a changed file no spec loaded, so there the `line` of a `coverage` offense is where each class or method starts.
+
+The [subcommands](specs.md) print the same document with one entry in `tools`.
+
+### Paths
+
+Run umarell from the project's root directory and every `file` is relative to it. On a whole project reek's paths start with `./`. With a folder as the target, as in `umarell some/app --format json`, the paths have two bases:
+
+* rubocop, erb_lint and reek: the current directory, as in `some/app/lib/a.rb`.
+* brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor and `cassettes`: the target, as in `lib/a.rb`.
 
 ## Claude Code hook
 
