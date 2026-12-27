@@ -12,6 +12,10 @@ Reek runs on its defaults, with no `.reek.yml` and no `:reek:` comments. When it
 ## Code
 
 - Everything umarell knows about a bundled tool is one `Umarell::Tool` row in `lib/umarell/cli.rb`. A tool's JSON is parsed by one function in `lib/umarell/parsers.rb`, tested against a recorded fixture in `spec/fixtures/`.
+- A row holds the tool's flags, or names the `analysis` that runs it. An external tool's row names its binary and the URL of its install page in `requires`.
+- What a row is pointed at is one function in `lib/umarell/targets.rb`.
+- Never call `Dir.chdir` in `lib/`: the tools run in threads and share the current directory. Pass `chdir:` to the command.
+- Record the trufflehog fixture from a freshly generated RSA key, with `--no-verification --results=verified,unknown,unverified --json`. Then scan the fixture with the row's own flags: it must exit 0, or umarell's own run fails on it.
 - Commands run without a shell: pass `Process.spawn` and `Open3` an argument list, never a command string, so a target with spaces or metacharacters stays literal.
 - `spec/umarell/cli_spec.rb` runs the real `TOOLS` table with `Umarell::Command.new` stubbed and a real `Umarell::Request`. Add cases there instead of specs for `Tool` or `Request`.
 - Run `git add -N` on a new file before `gem build`: the gemspec packages `git ls-files`.

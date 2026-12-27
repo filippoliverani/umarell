@@ -1,12 +1,18 @@
 # frozen_string_literal: true
 
+require_relative 'config'
+
 module Umarell
   # What one run was asked to analyze, and how
-  Request = Data.define(:project, :files, :modified, :rails, :vendored, :autofix, :format, :quiet) do
+  Request = Data.define(
+    :project, :files, :selection, :base, :only, :except, :strict, :rails, :vendored, :autofix,
+    :format, :quiet, :config
+  ) do
     # The request for a project folder. A Rails application is detected the way Brakeman does it,
     # vendored gems by the folder Bundler installs them into in CI
     def self.for(project, **members)
-      new(project:, rails: holds?(project, 'app'), vendored: holds?(project, 'vendor/bundle'), **members)
+      new(project:, rails: holds?(project, 'app'), vendored: holds?(project, 'vendor/bundle'),
+          config: Config.load(project), **members)
     end
 
     def self.holds?(project, folder)
@@ -21,23 +27,32 @@ module Umarell
     alias_method :vendored?, :vendored
     alias_method :autofix?, :autofix
     alias_method :quiet?, :quiet
+    alias_method :strict?, :strict
 
     def whole_project?
-      files.empty? && !modified
+      files.empty? && selection == :project
     end
 
-    # True when only modified files were asked for and there are none
-    def nothing_modified?
-      modified && files.empty?
+    # True when a selection of files was asked for and it holds none
+    def nothing_selected?
+      files.empty? && selection != :project
+    end
+
+    # True when --only and --except, or neither, leave the tool in the run
+    def selects?(name)
+      only.empty? ? !except.include?(name) : only.include?(name)
+    end
+
+    # What is wrong with --only and --except, given the names of the tools; nil when nothing is
+    def filter_error(names)
+      return '--only and --except cannot be used together' if only.any? && except.any?
+
+      unknown = (only + except) - names
+      "unknown tool: #{unknown.join(', ')}" if unknown.any?
     end
 
     def json?
       format == :json
-    end
-
-    # True when the tools' output is collected instead of going to the terminal
-    def captured?
-      quiet? || json?
     end
 
     # The paths a file tool gets: the selected files it supports, or the project without its vendored gems
@@ -62,7 +77,7 @@ module Umarell
   end
 
   Request::DEFAULTS = {
-    project: './', files: [], modified: false, rails: false, vendored: false, autofix: false, format: :text,
-    quiet: false
+    project: './', files: [], selection: :project, base: nil, only: [], except: [], strict: false,
+    rails: false, vendored: false, autofix: false, format: :text, quiet: false, config: Config.new
   }.freeze
 end

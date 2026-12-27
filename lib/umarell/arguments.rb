@@ -3,8 +3,10 @@
 require 'open3'
 require 'optparse'
 
+require_relative 'changes'
+require_relative 'named_paths'
+require_relative 'options'
 require_relative 'request'
-require_relative 'version'
 
 module Umarell
   # The class responsible of parsing command line arguments
@@ -15,62 +17,92 @@ module Umarell
       %w[git ls-files -z -mo --exclude-standard -- :(exclude,glob)**/vendor/bundle/**],
       %w[git diff --cached --name-only -z --relative -- :(exclude,glob)**/vendor/bundle/**]
     ].freeze
-    BANNER = 'Usage: umarell [options] [target]'
-    FORMATS = %i[text json].freeze
-    OPTIONS = [
-      ['-a', '--autofix', 'Autofix violations (if supported)'],
-      ['-m', '--modified', 'Run on modified files'],
-      ['-q', '--quiet', 'Print only failing tools and the summary'],
-      ['-f', '--format FORMAT', FORMATS, 'Output format: text (default) or json']
-    ].freeze
+    BANNER = 'Usage: umarell [options] [target ...]'
 
-    def initialize
-      @options = {}
+    # Where the option descriptions start: wide enough for the longest switch, narrow enough for 80 columns
+    SWITCH_WIDTH = 20
+
+    # The help is the banner, the options, then the footer's lines
+    def initialize(options = Options::RUN, banner: BANNER, footer: [])
+      @parser = OptionParser.new("#{banner}\n\nOptions:", SWITCH_WIDTH)
+      options.each { |option| @parser.on(*option) }
+      @parser.on('-h', '--help', 'Show this help', method(:show_help))
+      footer.each { |line| @parser.separator(line) }
+      @chosen = {}
     end
 
     # Parse command line arguments into the request they describe
     def parse
       parse_options
-      request(ARGV.pop || DEFAULT_TARGET)
+      check
+      request
+    rescue Git::Error => error
+      abort "umarell: #{error.message}"
     end
 
     private
 
+    # The options given, by name
+    attr_reader :chosen
+
     def parse_options
-      parser.parse!(into: @options)
+      @parser.parse!(into: chosen)
     rescue OptionParser::ParseError => error
       abort "umarell: #{error.message}, see 'umarell --help'"
     end
 
-    def parser
-      options = OPTIONS + [['-v', '--version', 'Show version', method(:show_version)]]
-      options.each_with_object(OptionParser.new(BANNER)) { |option, parser| parser.on(*option) }
-    end
-
-    def show_version(_value)
-      puts "umarell: #{VERSION}"
+    def show_help(_value)
+      puts @parser
       exit
     end
 
-    def request(target)
-      return Request.for(DEFAULT_TARGET, files: modified_files(target), **@options) if @options[:modified]
-      return Request.for(DEFAULT_TARGET, files: [target], **@options) if File.file?(target)
-
-      Request.for(target, **@options)
+    def targets
+      @targets ||= NamedPaths.new(paths: ARGV)
     end
 
-    def modified_files(target)
-      paths = list_modified(target).split("\0").uniq.map { |path| path.force_encoding(Encoding::UTF_8) }
-      paths.select { |path| File.file?(path) }
+    def check
+      missing = targets.missing
+      abort "umarell: no such file or directory: #{missing.join(' ')}" if missing.any?
+      return unless chosen.values_at(:modified, :changed).all?
+
+      abort "umarell: -m and --changed cannot be used together, see 'umarell --help'"
     end
 
-    def list_modified(target)
-      LIST_MODIFIED_FILES.map { |command| capture(command, target) }.join
+    def request
+      check_base
+      Request.for(project, **selection, **chosen.except(:modified, :changed))
+    end
+
+    # The folder a whole-project run is about; nil when the run is about a selection of files
+    def folder
+      targets.folder(DEFAULT_TARGET) unless chosen.key?(:modified) || chosen.key?(:changed)
+    end
+
+    def project
+      folder || DEFAULT_TARGET
+    end
+
+    def check_base
+      base = chosen[:base]
+      Changes.new(base, chdir: project).base_ref if base
+    end
+
+    def selection
+      return {} if folder
+      return { selection: :modified, files: modified_files } if chosen[:modified]
+      return { selection: :changed, files: Changes.new(chosen[:base]).files(*ARGV) } if chosen[:changed]
+
+      { selection: :targets, files: targets.files }
+    end
+
+    def modified_files
+      paths = LIST_MODIFIED_FILES.map { |command| capture(command) }.join.split("\0").uniq
+      paths.map { |path| path.force_encoding(Encoding::UTF_8) }.select { |path| File.file?(path) }
     end
 
     # In bytes: a file name can be invalid text in the current locale
-    def capture(command, target)
-      output, status = Open3.capture2(*command, target, binmode: true)
+    def capture(command)
+      output, status = Open3.capture2(*command, *ARGV, binmode: true)
       abort 'umarell: cannot list modified files' unless status.success?
 
       output

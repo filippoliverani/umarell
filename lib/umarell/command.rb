@@ -2,11 +2,23 @@
 
 require 'open3'
 
-require_relative 'banner'
-
 module Umarell
-  # How one command ended: its exit status and, when captured, what it printed
-  Result = Data.define(:status, :stdout, :stderr) do
+  # How one command or analysis ended: its exit status, what it printed and the offenses read from it
+  Result = Data.define(:status, :stdout, :stderr, :offenses) do
+    def initialize(stdout: '', stderr: '', offenses: [], **members)
+      super
+    end
+
+    # What a tool that could not run leaves
+    def self.failure(reason)
+      new(status: 1, stderr: "umarell: #{reason}\n")
+    end
+
+    # Itself, for the caller that can only go on with a success
+    def checked
+      success? ? self : raise(CommandFailed, self)
+    end
+
     def success?
       status.zero?
     end
@@ -16,49 +28,49 @@ module Umarell
     end
   end
 
-  # The class responsible for running commands
+  # A command an analysis depends on failed; the tool ends with that command's result
+  class CommandFailed < StandardError
+    attr_reader :result
+
+    def initialize(result)
+      @result = result
+      super(result.output)
+    end
+  end
+
+  # Runs one command without a shell and keeps what it wrote, as UTF-8 whatever the locale
   class Command
     NOT_FOUND = 127
 
-    def initialize(name, arguments = [], environment: {})
+    # True when an executable of that name is on the PATH
+    def self.installed?(name)
+      ENV.fetch('PATH', '').split(File::PATH_SEPARATOR).any? do |folder|
+        path = File.join(folder, name)
+        File.file?(path) && File.executable?(path)
+      end
+    end
+
+    def initialize(name, arguments = [], environment: {}, **spawn_options)
       @name = name
       @arguments = arguments
       @environment = environment
+      @spawn_options = spawn_options
     end
 
-    # Run the command and return its result
     def run
-      puts Banner.line("Running #{name}")
-      status = spawn_and_wait
-      puts Banner.line("#{name} run complete\n")
-      Result.new(status:, stdout: '', stderr: '')
+      capture
+    rescue Errno::ENOENT
+      Result.new(status: NOT_FOUND, stderr: "umarell: #{@name}: command not found\n")
+    rescue Errno::E2BIG
+      Result.failure("#{@name}: too many files for one command, select fewer")
     end
 
     private
 
-    attr_reader :name, :arguments, :environment
-
-    def spawn_and_wait
-      Process.wait(Process.spawn(environment, name, *arguments))
-      Process.last_status.exitstatus || 1
-    rescue Errno::ENOENT
-      puts not_found
-      NOT_FOUND
-    end
-
-    def not_found
-      "umarell: #{name}: command not found"
-    end
-  end
-
-  # Runs one tool without printing and keeps what it wrote, as UTF-8 whatever the locale
-  class SilentCommand < Command
-    def run
-      *output, status = Open3.capture3(environment, name, *arguments)
+    def capture
+      *output, status = Open3.capture3(@environment, @name, *@arguments, **@spawn_options)
       stdout, stderr = output.map { |text| text.force_encoding(Encoding::UTF_8).scrub }
       Result.new(status: status.exitstatus || 1, stdout:, stderr:)
-    rescue Errno::ENOENT
-      Result.new(status: NOT_FOUND, stdout: '', stderr: "#{not_found}\n")
     end
   end
 end

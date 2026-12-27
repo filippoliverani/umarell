@@ -1,0 +1,63 @@
+{
+  "warnings": [
+    {
+      "node": "size",
+      "type": "instance method",
+      "file": "lib/tally.rb",
+      "first_line": 10,
+      "last_line": 12,
+      "coverage": 0.0,
+      "uncovered_lines": [],
+      "uncovered_branches": [
+        {
+          "line": 11,
+          "block": 0,
+          "branch": 1,
+          "description": "? @numbers.empty? → then"
+        }
+      ]
+    },
+    {
+      "node": "average",
+      "type": "instance method",
+      "file": "lib/tally.rb",
+      "first_line": 14,
+      "last_line": 18,
+      "coverage": 0.0,
+      "uncovered_lines": [
+        15,
+        17
+      ],
+      "uncovered_branches": [
+        {
+          "line": 15,
+          "block": 0,
+          "branch": 3,
+          "description": "if @numbers.empty? → then"
+        },
+        {
+          "line": 15,
+          "block": 0,
+          "branch": 4,
+          "description": "if @numbers.empty? → else"
+        }
+      ]
+    },
+    {
+      "node": "block (number)",
+      "type": "block",
+      "file": "lib/tally.rb",
+      "first_line": 21,
+      "last_line": 23,
+      "coverage": 0.5,
+      "uncovered_lines": [
+        22
+      ],
+      "uncovered_branches": []
+    }
+  ],
+  "summary": {
+    "total_warnings": 3,
+    "files_affected": 1
+  }
+}

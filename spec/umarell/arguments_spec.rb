@@ -27,7 +27,30 @@ describe Umarell::Arguments do
     FileUtils.touch('a.rb')
     ARGV.replace(['a.rb'])
 
-    expect(arguments.parse).to eq(Umarell::Request.new(project: './', files: ['a.rb'], rails: true, autofix: false))
+    expect(arguments.parse).to eq(Umarell::Request.new(files: ['a.rb'], selection: :targets, rails: true))
+  end
+
+  it 'selects several files and the files under several folders' do
+    write_files('a.rb' => '', 'b.rb' => '', 'app/models/c.rb' => '', 'lib/d.rb' => '')
+    ARGV.replace(['a.rb', 'app', 'lib'])
+
+    expect(arguments.parse).to eq(
+      Umarell::Request.new(project: './', files: ['a.rb', 'app/models/c.rb', 'lib/d.rb'], selection: :targets,
+                           rails: true)
+    )
+  end
+
+  it 'exits with an error when its only target does not exist' do
+    ARGV.replace(['nope'])
+
+    expect { arguments.parse }.to abort_with(/no such file or directory: nope$/)
+  end
+
+  it 'names every target that does not exist' do
+    FileUtils.touch('a.rb')
+    ARGV.replace(['nope', 'a.rb', 'neither'])
+
+    expect { arguments.parse }.to abort_with(/no such file or directory: nope neither$/)
   end
 
   it 'exits with an error if option not supported' do
@@ -68,6 +91,12 @@ describe Umarell::Arguments do
     expect(arguments.parse.autofix?).to be(true)
   end
 
+  it 'parses the names of the tools to run' do
+    ARGV.replace(['--only', 'rubocop,reek'])
+
+    expect(arguments.parse.only).to eq(%w[rubocop reek])
+  end
+
   it 'disables autofix by default' do
     ARGV.replace([])
 
@@ -100,7 +129,7 @@ describe Umarell::Arguments do
       commit_files('app/committed.rb')
       ARGV.replace(['-m'])
 
-      expect(arguments.parse).to eq(Umarell::Request.new(project: './', files: [], rails: true, modified: true))
+      expect(arguments.parse).to eq(Umarell::Request.new(project: './', files: [], rails: true, selection: :modified))
     end
 
     it 'leaves vendored gems out' do
@@ -123,23 +152,95 @@ describe Umarell::Arguments do
         .and raise_error(SystemExit) { |error| expect(error.status).to eq(1) }
     end
 
-    def commit_files(*paths)
-      paths.each do |path|
-        FileUtils.mkdir_p(File.dirname(path))
-        File.write(path, 'original')
-      end
+    it 'narrows modified files to several targets' do
+      commit_files('app/a.rb', 'lib/b.rb', 'outside.rb')
+      write_files('app/a.rb' => 'changed', 'lib/b.rb' => 'changed', 'outside.rb' => 'changed')
+      ARGV.replace(['-m', 'app', 'lib'])
+
+      expect(arguments.parse.files).to contain_exactly('app/a.rb', 'lib/b.rb')
+    end
+
+    it 'exits with an error when a target does not exist' do
+      commit_files('a.rb')
+      ARGV.replace(['-m', 'nope'])
+
+      expect { arguments.parse }.to abort_with(/no such file or directory: nope$/)
+    end
+  end
+
+  context 'with changed option' do
+    it 'selects the files changed since the base, committed, uncommitted and untracked' do
+      commit_files('a.rb', 'b.rb', 'c.rb')
+      git('switch', '--quiet', '--create', 'topic')
+      write_files('b.rb' => 'committed')
       commit_all
+      write_files('c.rb' => 'uncommitted', 'd.rb' => 'untracked')
+      ARGV.replace(['--changed'])
+
+      expect(arguments.parse).to eq(
+        Umarell::Request.new(project: './', files: %w[b.rb c.rb d.rb], selection: :changed)
+      )
     end
 
-    def commit_all
-      git('init', '--quiet')
-      git('add', '.')
-      git('-c', 'user.name=Umarell', '-c', 'user.email=umarell@example.com',
-          '-c', 'commit.gpgsign=false', 'commit', '--quiet', '--message', 'Initial commit')
+    it 'narrows changed files to a target' do
+      commit_files('app/a.rb', 'outside.rb')
+      write_files('app/a.rb' => 'changed', 'outside.rb' => 'changed')
+      ARGV.replace(['-c', 'app'])
+
+      expect(arguments.parse.files).to eq(['app/a.rb'])
     end
 
-    def git(*arguments)
-      system('git', *arguments, exception: true)
+    it 'exits with an error outside a git repository' do
+      ARGV.replace(['--changed'])
+
+      expect { arguments.parse }.to abort_with(/not a git repository/)
     end
+
+    it 'exits with an error when -m is also given' do
+      commit_files('a.rb')
+      ARGV.replace(['-m', '--changed'])
+
+      expect { arguments.parse }.to abort_with(/-m and --changed cannot be used together/)
+    end
+
+    it 'exits with an error when git does not know the --base ref, with or without --changed' do
+      commit_files('a.rb')
+
+      [%w[--base origin/gone], %w[--changed --base origin/gone]].each do |argv|
+        ARGV.replace(argv)
+        expect { described_class.new.parse }.to abort_with(%r{--base origin/gone is not a commit git knows})
+      end
+    end
+  end
+
+  context 'with a subcommand' do
+    subject(:arguments) { Umarell::SubcommandArguments.new('coverage', 'A summary') }
+
+    it 'accepts --base, --format, --quiet and paths' do
+      commit_files('a.rb', 'lib/b.rb')
+      ARGV.replace(['--base', 'main', '--format', 'json', '-q', './a.rb', 'lib'])
+
+      expect(arguments.parse).to eq(
+        Umarell::Request.new(files: ['a.rb', 'lib/b.rb'], selection: :targets, base: 'main', format: :json, quiet: true)
+      )
+    end
+
+    it 'rejects --autofix' do
+      ARGV.replace(['--autofix'])
+
+      expect { arguments.parse }.to abort_with(/invalid option: --autofix/)
+    end
+
+    it 'exits with an error outside a git repository' do
+      ARGV.replace([])
+
+      expect { arguments.parse }.to abort_with(/not a git repository/)
+    end
+  end
+
+  def commit_files(*paths)
+    init_repository
+    write_files(paths.to_h { |path| [path, 'original'] })
+    commit_all
   end
 end

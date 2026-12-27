@@ -2,32 +2,96 @@
 
 require_relative 'arguments'
 require_relative 'command'
+require_relative 'coverage'
+require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
+require_relative 'quality_limits'
 require_relative 'reporters/json'
 require_relative 'reporters/live'
 require_relative 'reporters/quiet'
 require_relative 'rubocop_defaults'
+require_relative 'secrets'
+require_relative 'smell_delta'
+require_relative 'subcommand_arguments'
+require_relative 'targets'
 require_relative 'tool'
 
 module Umarell
+  # External tools run inside the project folder, on paths relative to it
+  IN_PROJECT = ->(request) { { chdir: request.project } }
+
+  # Both Qlty rows need the one binary
+  QLTY = { 'qlty' => 'https://github.com/qltysh/qlty#installation' }.freeze
+
   TOOLS = [
-    Tool.new(name: 'bundler-audit', options: %w[check --update], scope: :project,
+    Tool.new(name: 'bundler-audit', options: %w[check --update], targets: Targets.method(:project),
              json_options: %w[--quiet --format json], parser: Parsers.method(:bundler_audit)),
-    Tool.new(name: 'brakeman', options: %w[-w2 -q --no-pager --no-summary], scope: :rails_app,
+    Tool.new(name: 'brakeman', options: %w[-w2 -q --no-pager --no-summary], targets: Targets.method(:rails_app),
              json_options: %w[-f json], parser: Parsers.method(:brakeman)),
     Tool.new(name: 'rubocop', options: %w[--force-exclusion --only-recognized-file-types],
              command_options: RubocopDefaults.method(:command_options), autofix_options: ['-a'],
              json_options: %w[--format json --no-display-cop-names], parser: Parsers.method(:rubocop)),
     Tool.new(name: 'erb_lint', options: ['--allow-no-files'], autofix_options: ['-a'],
-             pattern: '*.html{+*,}.erb', json_options: %w[--format json], parser: Parsers.method(:erb_lint)),
+             targets: Targets.files('*.html{+*,}.erb'), json_options: %w[--format json],
+             parser: Parsers.method(:erb_lint)),
     Tool.new(name: 'reek', options: ['--force-exclusion'], json_options: %w[--format json],
-             parser: Parsers.method(:reek))
+             parser: Parsers.method(:reek)),
+    Tool.new(name: 'trufflehog',
+             requires: { 'trufflehog' => 'https://github.com/trufflesecurity/trufflehog#floppy_disk-installation' },
+             options: %w[filesystem --fail --fail-on-scan-errors --results=verified,unknown --no-update --json],
+             command_options: IN_PROJECT, targets: Targets.method(:secrets), analysis: Secrets.method(:analysis),
+             parser: Parsers.method(:trufflehog)),
+    Tool.new(name: 'shellcheck', requires: { 'shellcheck' => 'https://github.com/koalaman/shellcheck#installing' },
+             command_options: IN_PROJECT, targets: Targets.method(:shell_scripts), json_options: %w[--format json],
+             parser: Parsers.method(:shellcheck)),
+    Tool.new(name: 'hadolint', requires: { 'hadolint' => 'https://github.com/hadolint/hadolint#install' },
+             command_options: IN_PROJECT, targets: Targets.method(:dockerfiles), json_options: %w[--format json],
+             parser: Parsers.method(:hadolint)),
+    Tool.new(name: 'actionlint',
+             requires: { 'actionlint' => 'https://github.com/rhysd/actionlint/blob/main/docs/install.md' },
+             command_options: IN_PROJECT, targets: Targets.method(:workflows),
+             json_options: ['-format', '{{json .}}'], parser: Parsers.method(:actionlint)),
+    Tool.new(name: 'zizmor', requires: { 'zizmor' => 'https://docs.zizmor.sh/installation/' },
+             options: ['--offline'], command_options: IN_PROJECT, targets: Targets.method(:workflows),
+             json_options: %w[--format json], parser: Parsers.method(:zizmor)),
+    Tool.new(name: 'smells', requires: QLTY, advisory: true, targets: Targets.method(:smell_sources),
+             analysis: SmellDelta.method(:analysis)),
+    Tool.new(name: 'qlty', requires: QLTY, targets: Targets.method(:limited_project),
+             analysis: QualityLimits.method(:analysis))
+  ].freeze
+
+  # What each subcommand runs: checks on the specs, never part of a plain run
+  SUBCOMMANDS = {
+    'coverage' => [Tool.new(name: 'coverage', summary: 'Fail when no spec ran a changed line',
+                            targets: Targets.method(:coverage), analysis: Coverage.method(:analysis),
+                            parser: Parsers.method(:undercover))],
+    'mutations' => [Tool.new(name: 'mutations', summary: 'List the changes no spec notices', advisory: true,
+                             targets: Targets.method(:mutants), analysis: Mutations.method(:analysis))]
+  }.freeze
+
+  # What the help of a plain run says below its options: the names --only and --except take, and the subcommands
+  HELP_FOOTER = [
+    '', 'Tools:', *TOOLS.map(&:name).each_slice(6).map { |names| "    #{names.join(', ')}" },
+    '', 'Commands, each with its own --help:',
+    *SUBCOMMANDS.map { |name, tools| "    umarell #{name.ljust(13)}#{tools.first.summary}" }
   ].freeze
 
   # The class responsible of handling command line logic
   class CLI
-    def initialize(tools = TOOLS, arguments = Arguments.new)
+    NOTHING = { modified: 'no modified files', changed: 'no changed files', targets: 'no files in the targets' }.freeze
+
+    # Runs the subcommand the first argument names, or every tool; returns the process exit status
+    def self.start(argv = ARGV)
+      name = argv.first
+      return new.run unless SUBCOMMANDS.key?(name)
+
+      argv.shift
+      tools = SUBCOMMANDS.fetch(name)
+      new(tools, SubcommandArguments.new(name, tools.first.summary)).run
+    end
+
+    def initialize(tools = TOOLS, arguments = Arguments.new(footer: HELP_FOOTER))
       @tools = tools
       @arguments = arguments
     end
@@ -41,23 +105,43 @@ module Umarell
 
     private
 
-    # One outcome per tool; none when only modified files were asked for and there are none
+    # One outcome per tool; none when a selection of files was asked for and holds none
     def analyze
-      return @tools.map { |tool| outcome_of(tool) } unless request.nothing_modified?
+      tools = selected_tools
+      request.nothing_selected? ? nothing_to_analyze : run_tools(tools)
+    end
 
-      puts 'umarell: no modified files' unless request.json?
+    # The tools start together and are reported in table order
+    def run_tools(tools)
+      reporter.start(tools.map(&:name))
+      tools.map { |tool| start(tool) }.map { |wait| report(wait.call) }
+    end
+
+    def nothing_to_analyze
+      puts "umarell: #{NOTHING.fetch(request.selection)}" unless request.json?
       []
     end
 
-    def outcome_of(tool)
-      reason = tool.skip_reason(request)
-      outcome = reason ? Outcome.skipped(tool, reason) : Outcome.run(tool, results_of(tool))
+    # Starts the tool and returns what waits for its outcome. With autofix the wait itself runs it, so the tools
+    # run one after another: rubocop and erb_lint both rewrite files
+    def start(tool)
+      run = -> { tool.run(request) }
+      return run if request.autofix?
+
+      # The wait raises what the tool raised, so the thread does not print it too
+      Thread.new(&run).tap { |thread| thread.report_on_exception = false }.method(:value)
+    end
+
+    def report(outcome)
       reporter.report(outcome)
       outcome
     end
 
-    def results_of(tool)
-      tool.commands(request, request.captured? ? SilentCommand : Command).map(&:run)
+    def selected_tools
+      error = request.filter_error(@tools.map(&:name))
+      abort "umarell: #{error}, see 'umarell --help'" if error
+
+      @tools.select { |tool| request.selects?(tool.name) }
     end
 
     def request

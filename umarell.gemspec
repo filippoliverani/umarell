@@ -9,10 +9,12 @@ Gem::Specification.new do |s|
   s.required_ruby_version = '>= 3.3'
   s.authors = ['Filippo Liverani']
   s.description = 'Umarell runs bundler-audit, brakeman, rubocop, erb_lint and reek on a Ruby project with one ' \
-                  'command, each with its own configuration, and exits non-zero when one of them reports a problem.'
+                  'command, and, when they are installed, trufflehog, shellcheck, hadolint, actionlint, zizmor ' \
+                  'and qlty. It also finds changed lines no spec ran and changes no spec notices. Each tool keeps ' \
+                  'its own configuration, and the exit status is non-zero when one of them reports a problem.'
 
   s.email = '1382917+filippoliverani@users.noreply.github.com'
-  s.files = `git ls-files exe lib config LICENSE.txt README.md CHANGELOG.md`.split("\n")
+  s.files = `git ls-files exe lib config docs LICENSE.txt README.md CHANGELOG.md`.split("\n")
   s.bindir = 'exe'
   s.executables = ['umarell']
   s.require_path = 'lib'
@@ -25,11 +27,12 @@ Gem::Specification.new do |s|
     'rubygems_mfa_required' => 'true',
     'source_code_uri' => 'https://github.com/filippoliverani/umarell'
   }
-  s.summary = 'All in one Ruby static code analyzer'
+  s.summary = 'All in one Ruby static code analyzer, with coverage and mutation checks for changed code'
 
   s.add_dependency('brakeman', '>= 5.0')
   s.add_dependency('bundler-audit', '>= 0.9')
   s.add_dependency('erb_lint', '>= 0.7.0')
+  s.add_dependency('prism', '>= 1.5')
   s.add_dependency('reek', '>= 6.0')
   s.add_dependency('rubocop', '>= 1.72.1')
   s.add_dependency('rubocop-capybara', '>= 2.22')
@@ -39,4 +42,5 @@ Gem::Specification.new do |s|
   s.add_dependency('rubocop-rake', '>= 0.7')
   s.add_dependency('rubocop-rspec', '>= 3.5')
   s.add_dependency('rubocop-rspec_rails', '>= 2.31')
+  s.add_dependency('undercover', '>= 0.10.0')
 end

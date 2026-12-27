@@ -1,29 +1,38 @@
 # frozen_string_literal: true
 
+require 'json'
+
 require_relative 'command'
+require_relative 'git'
+require_relative 'outcome'
+require_relative 'targets'
 
 module Umarell
+  # A tool needs a binary that is not on the PATH
+  class MissingBinary < StandardError; end
+
   # Everything umarell knows about one bundled tool
   Tool = Data.define(
-    :name, :options, :command_options, :autofix_options, :json_options, :scope, :pattern, :parser
+    :name, :options, :command_options, :autofix_options, :json_options, :targets, :analysis, :parser,
+    :advisory, :requires, :summary
   ) do
     def initialize(name:, **row)
       super(**self.class::DEFAULTS, name:, **row)
     end
 
-    # Why this tool does not run for the request; nil when it runs
-    def skip_reason(request)
-      return 'not a Rails application: no app folder' if scope == :rails_app && !request.rails?
-      return 'runs only on the whole project' if scope != :files && !request.whole_project?
+    alias_method :advisory?, :advisory
 
-      'no supported files' if paths(request).empty?
+    # What happened to this tool for the request: skipped with nothing to check, run, or unable to run
+    def run(request)
+      attempt(request)
+    rescue Git::Error, MissingBinary => error
+      Outcome.public_send(request.strict? ? :failed : :skipped, self, error.message)
     end
 
-    # The command to run, in a list that is empty when the tool is skipped
-    def commands(request, command_class = Command)
-      return [] if skip_reason(request)
-
-      [command_class.new(name, arguments(request) + paths(request), **command_options.call(request))]
+    # The tool's one command on these paths. A leading dash would make a path an option
+    def command(request, paths)
+      paths = paths.map { |path| path.start_with?('-') ? "./#{path}" : path }
+      Command.new(name, arguments(request) + paths, **command_options.call(request))
     end
 
     def offenses(output)
@@ -34,20 +43,39 @@ module Umarell
 
     private
 
+    def attempt(request)
+      target = targets.call(request)
+      reason = target.skip_reason
+      reason ? Outcome.skipped(self, reason) : analyze(request, target.paths)
+    end
+
+    def analyze(request, paths)
+      check_binaries
+      Outcome.run(self, analysis.call(self, request, paths))
+    rescue CommandFailed => error
+      Outcome.run(self, [error.result])
+    end
+
+    def check_binaries
+      requires.each do |binary, install_page|
+        raise MissingBinary, "#{binary} is not installed: #{install_page}" unless Command.installed?(binary)
+      end
+    end
+
     def arguments(request)
       options + (request.autofix? ? autofix_options : []) + (request.json? ? json_options : [])
     end
+  end
 
-    # What the tool is pointed at: the files it supports, or the project folder. A leading dash would make
-    # the path an option
-    def paths(request)
-      paths = scope == :files ? request.paths(pattern) : [request.project]
-      paths.map { |path| path.start_with?('-') ? "./#{path}" : path }
-    end
+  # The analysis of a row that names none: its one command, with its offenses when JSON was asked for
+  Tool::COMMAND = lambda do |tool, request, paths|
+    result = tool.command(request, paths).run
+    [request.json? ? result.with(offenses: tool.offenses(result.stdout)) : result]
   end
 
   Tool::DEFAULTS = {
     options: [], command_options: ->(_request) { {} }, autofix_options: [], json_options: [],
-    scope: :files, pattern: '*', parser: ->(_output) { [] }
+    targets: Targets.files, analysis: Tool::COMMAND, parser: ->(_output) { [] }, advisory: false, requires: {},
+    summary: ''
   }.freeze
 end

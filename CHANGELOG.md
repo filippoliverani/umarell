@@ -1,5 +1,35 @@
 # Changelog
 
+## [3.0.0] - 2026-12-25
+
+### Breaking
+
+- Seven new tools run by default: trufflehog, shellcheck, hadolint, actionlint, zizmor, smells and qlty. A project that passed may see new failures from them. `--except <tool>` leaves one out.
+- Several targets are all analyzed. Version 2.0.0 analyzed the last one and ignored the rest.
+- A target that does not exist stops the run with exit status 1. Version 2.0.0 handed it to the tools, and with `-m` it printed `no modified files`.
+- The tools run at the same time and print when they finish, so their output is no longer coloured or streamed. With `-a` they run one after another, and print when they finish too.
+- A tool's output comes under a line with its state, such as `rubocop: failed`. The `Running rubocop` and `rubocop run complete` lines are gone. A tool that printed nothing, or was skipped, appears only in the summary.
+- `coverage` and `mutations` as a first argument are subcommands. Write `umarell ./coverage` to analyze a folder with that name.
+- Requires undercover 0.10.0 and prism 1.5 or newer.
+
+### Added
+
+- `--changed` analyzes the files changed since the base, committed or not. `--base <ref>` names another base.
+- `--only` and `--except` choose the tools to run.
+- `--strict` fails the run when an external tool cannot run. Without it the tool is skipped, and umarell prints the link to its install page.
+- trufflehog looks for secrets in the changed files, and umarell prints where each one is, never the secret. shellcheck checks shell scripts, hadolint checks Dockerfiles, and actionlint and zizmor check GitHub workflows.
+- `smells` lists the code smells the selected files have now and lacked at the base. It is advisory: it prints them and does not fail the run.
+- `qlty` fails when the project's smells, debt or complexity pass the limits it committed.
+- The `advisory` status, in the summary and in the JSON document.
+- A text run starts with a line such as `Running 12 tools`, printed before any tool is done. A run of several tools ends with the totals, such as `2 failed, 1 passed, 9 skipped`.
+- On a terminal umarell colours its lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. `TERM=dumb` turns the colours off, as `NO_COLOR` does.
+- A tool that fails without printing anything says its exit status.
+- `umarell --help` lists the tools and the subcommands, and the help of a subcommand says what it does.
+- `.umarell.yml` holds the qlty limits and the settings of `umarell mutations`.
+- `umarell coverage` fails when no spec ran a changed line.
+- `umarell mutations` undoes each change that adds or edits code, in a copy of the project, and lists the ones no spec notices. It leaves out a change that only deletes lines, and prints how many it left out.
+- `require 'umarell/rspec'` in a spec helper records which specs ran which lines, so that `umarell mutations` runs only the specs that reach each change.
+
 ## [2.0.0] - 2026-12-24
 
 ### Breaking
@@ -37,4 +67,5 @@
 - `--autofix=yes` prints an option error instead of a backtrace.
 - A project with no ERB templates no longer makes erb_lint report an error.
 
+[3.0.0]: https://github.com/filippoliverani/umarell/compare/v2.0.0...v3.0.0
 [2.0.0]: https://github.com/filippoliverani/umarell/compare/v1.5.0...v2.0.0

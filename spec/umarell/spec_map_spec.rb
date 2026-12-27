@@ -1,0 +1,56 @@
+# frozen_string_literal: true
+
+require 'tmpdir'
+
+describe Umarell::SpecMap do
+  subject(:map) { described_class.for('./') }
+
+  around do |example|
+    Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } }
+  end
+
+  context 'with a Rails application' do
+    before { FileUtils.mkdir('app') }
+
+    it 'returns the changed specs together with the spec covering each changed source' do
+      write_files('spec/services/tax_service_spec.rb' => '')
+
+      expect(map.specs(['app/services/tax_service.rb', 'spec/models/order_spec.rb', 'spec/rails_helper.rb']))
+        .to eq(['spec/models/order_spec.rb', 'spec/services/tax_service_spec.rb'])
+    end
+
+    it 'looks for the spec of a lib file under spec/lib' do
+      write_files('spec/lib/db_spec.rb' => '')
+
+      expect(map.specs(['lib/db.rb'])).to eq(['spec/lib/db_spec.rb'])
+    end
+
+    it 'looks for the spec of a controller under both spec/controllers and spec/requests' do
+      write_files('spec/controllers/users_controller_spec.rb' => '', 'spec/requests/users_controller_spec.rb' => '')
+
+      expect(map.specs(['app/controllers/users_controller.rb']))
+        .to eq(['spec/controllers/users_controller_spec.rb', 'spec/requests/users_controller_spec.rb'])
+    end
+
+    it 'keeps the spec a deleted source left behind' do
+      write_files('spec/services/gone_service_spec.rb' => '')
+
+      expect(map.specs([], ['app/services/gone_service.rb'])).to eq(['spec/services/gone_service_spec.rb'])
+    end
+
+    it 'leaves out a source with no matching spec' do
+      expect(map.specs(['app/services/tax_service.rb', 'config/ci.rb'])).to eq([])
+    end
+
+    it 'selects the Ruby files under the source folders' do
+      expect(map.sources(['app/a.rb', 'lib/b.rb', 'lib/tasks/c.rake', 'config/d.rb', 'spec/a_spec.rb']))
+        .to eq(['app/a.rb', 'lib/b.rb'])
+    end
+  end
+
+  it 'maps lib/x.rb to spec/x_spec.rb without an app folder' do
+    write_files('spec/x_spec.rb' => '', 'spec/lib/x_spec.rb' => '')
+
+    expect(map.specs(['lib/x.rb'])).to eq(['spec/x_spec.rb'])
+  end
+end

@@ -1,0 +1,45 @@
+{
+  "warnings": [
+    {
+      "node": "Fresh",
+      "type": "class",
+      "file": "lib/fresh.rb",
+      "first_line": 1,
+      "last_line": 5,
+      "coverage": 0.0,
+      "uncovered_lines": [],
+      "uncovered_branches": []
+    },
+    {
+      "node": "call",
+      "type": "instance method",
+      "file": "lib/fresh.rb",
+      "first_line": 2,
+      "last_line": 4,
+      "coverage": 0.0,
+      "uncovered_lines": [],
+      "uncovered_branches": []
+    },
+    {
+      "node": "add",
+      "type": "instance method",
+      "file": "lib/tally.rb",
+      "first_line": 4,
+      "last_line": 8,
+      "coverage": 0.5,
+      "uncovered_lines": [],
+      "uncovered_branches": [
+        {
+          "line": 5,
+          "block": 0,
+          "branch": 1,
+          "description": "if number.nil? → then"
+        }
+      ]
+    }
+  ],
+  "summary": {
+    "total_warnings": 3,
+    "files_affected": 2
+  }
+}

@@ -1,14 +1,13 @@
 # frozen_string_literal: true
 
-require_relative 'live'
+require_relative 'text'
 
 module Umarell
   module Reporters
-    # Prints the output of failing tools only, then the summary
-    class Quiet < Live
+    # Prints the output of failing and advisory tools only, then the summary
+    class Quiet < Text
       def report(outcome)
-        output = outcome.output
-        puts Banner.line(outcome), output unless output.empty?
+        puts outcome.digest
       end
     end
   end

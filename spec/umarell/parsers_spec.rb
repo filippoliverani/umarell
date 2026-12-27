@@ -49,6 +49,101 @@ describe Umarell::Parsers do
     )
   end
 
+  it 'reads trufflehog results without the secret' do
+    offenses = described_class.trufflehog(fixture('trufflehog.json'))
+    secret = JSON.parse(fixture('trufflehog.json')).fetch('Raw')
+
+    expect(offenses).to eq(
+      [Umarell::Offense.new(tool: 'trufflehog', file: 'deploy.pem', line: 1, rule: 'PrivateKey',
+                            message: 'unverified secret: Private keys are used for securely connecting and ' \
+                                     'authenticating to various systems and services. Exposure of private keys can ' \
+                                     'lead to unauthorized access and data breaches.')]
+    )
+    expect(offenses.first.to_h.values.join(' ')).not_to include(secret[0, 20])
+  end
+
+  it 'reads shellcheck findings' do
+    expect(described_class.shellcheck(fixture('shellcheck.json')).first).to eq(
+      Umarell::Offense.new(tool: 'shellcheck', file: 'bin/clean.sh', line: 2, rule: 'SC2164',
+                           message: "Use 'cd ... || exit' or 'cd ... || return' in case cd fails.")
+    )
+  end
+
+  it 'reads hadolint findings' do
+    expect(described_class.hadolint(fixture('hadolint.json')).first).to eq(
+      Umarell::Offense.new(tool: 'hadolint', file: 'Dockerfile', line: 1, rule: 'DL3006',
+                           message: 'Always tag the version of an image explicitly')
+    )
+  end
+
+  it 'reads actionlint errors' do
+    expect(described_class.actionlint(fixture('actionlint.json')).last).to eq(
+      Umarell::Offense.new(tool: 'actionlint', file: '.github/workflows/ci.yml', line: 9, rule: 'expression',
+                           message: 'property "ruby" is not defined in object type {}')
+    )
+  end
+
+  it 'reads zizmor findings at the line of their primary location' do
+    expect(described_class.zizmor(fixture('zizmor.json'))).to include(
+      Umarell::Offense.new(tool: 'zizmor', file: '.github/workflows/ci.yml', line: 8, rule: 'template-injection',
+                           message: 'code injection via template expansion: ' \
+                                    'may expand into attacker-controllable code')
+    )
+  end
+
+  it 'reads Qlty smells with their effort' do
+    smell = described_class.qlty_smells(fixture('qlty_smells.json')).last
+
+    expect(smell).to have_attributes(
+      offense: Umarell::Offense.new(tool: 'smells', file: 'lib/price.rb', line: 7, rule: 'nested-control-flow',
+                                    message: 'Deeply nested control flow (level = 5)'),
+      key: ['nested-control-flow', 'lib/price.rb', 'Deeply nested control flow (level = #)'], minutes: 15
+    )
+  end
+
+  it 'reads a duplication with the places it repeats, keyed on the files it spans' do
+    smell = described_class.qlty_smells(fixture('qlty_smells.json')).first
+
+    expect(smell).to have_attributes(
+      offense: Umarell::Offense.new(tool: 'smells', file: 'lib/invoice.rb', line: 1, rule: 'similar-code',
+                                    message: 'Found 35 lines of similar code in 2 locations (mass = 322): ' \
+                                             'lib/receipt.rb:1'),
+      key: ['similar-code', ['lib/invoice.rb', 'lib/receipt.rb']], minutes: 110
+    )
+  end
+
+  it "sums Qlty's complexity and lines over files, leaving directories out" do
+    expect(described_class.qlty_metrics(fixture('qlty_metrics.json'))).to eq({ complexity: 71, lines: 83 })
+  end
+
+  it 'reads reek smells with the key that tells them apart' do
+    expect(described_class.reek_smells(fixture('reek.json'))).to include(
+      have_attributes(
+        offense: Umarell::Offense.new(tool: 'smells', file: 'b.rb', line: 3, rule: 'NilCheck',
+                                      message: 'A#m performs a nil-check'),
+        key: ['NilCheck', 'b.rb', 'A#m performs a nil-check'], minutes: 0
+      )
+    )
+  end
+
+  it 'reads one offense per uncovered line from undercover' do
+    expect(described_class.undercover(fixture('undercover.json'))).to include(
+      Umarell::Offense.new(tool: 'coverage', file: 'lib/tally.rb', line: 17, rule: 'uncovered',
+                           message: 'instance method average, coverage: 0.0%'),
+      Umarell::Offense.new(tool: 'coverage', file: 'lib/tally.rb', line: 22, rule: 'uncovered',
+                           message: 'block block (number), coverage: 50.0%')
+    )
+  end
+
+  it "reads one offense per uncovered branch, at the branch's line" do
+    offenses = described_class.undercover(fixture('undercover.json'))
+
+    expect(offenses.select { |offense| offense.message.include?(' size,') }).to eq(
+      [Umarell::Offense.new(tool: 'coverage', file: 'lib/tally.rb', line: 11, rule: 'uncovered',
+                            message: 'instance method size, coverage: 0.0%')]
+    )
+  end
+
   def fixture(name)
     File.read(File.expand_path("../fixtures/#{name}", __dir__))
   end

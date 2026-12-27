@@ -10,12 +10,9 @@ It gives you (*unwanted?*) advice on your code just like an [old Italian man wat
 
 ## Why
 
-One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. Each tool keeps its own configuration, and the exit status tells you whether any of them complained.
+One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. When you install the [external tools](#external-tools), the same command also looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits. Each tool keeps its own configuration, and the exit status tells you whether any of them complained.
 
-## Requirements
-
-* MRI 3.3+
-* git, for `-m` and for the advisory database bundler-audit downloads
+Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices.
 
 ## Installation
 
@@ -38,37 +35,46 @@ Or install it globally and run `umarell`:
 gem install umarell
 ```
 
-Upgrading from 1.x? Version 2.0.0 changes the exit status, stops fixing files by default and drops fasterer. The [changelog](CHANGELOG.md) lists every breaking change.
+Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
+
+## Requirements
+
+* MRI 3.3+
+* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells` and the advisory database bundler-audit downloads
+* bundler-audit needs a `Gemfile.lock`, and the run fails without one.
+* for the [external tools](#external-tools), their binaries
+* a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
+
+Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page.
 
 ## Usage
 
-Run `umarell` in the project's root directory, or give it a target:
+Run `umarell` in the project's root directory, or give it one or more targets:
 
 | Command | Analyzes |
 | --- | --- |
 | `umarell` | the project in the current directory |
-| `umarell /path/to/ruby-application` | another directory |
-| `umarell app/models/post.rb` | one file |
 | `umarell -m` | only modified, staged and untracked files |
 | `umarell -m lib` | only modified, staged and untracked files under `lib` |
+| `umarell --changed` | the files changed since the default branch, committed or not |
+| `umarell --changed lib` | the files changed since the default branch, under `lib` |
+| `umarell --changed --base origin/parent` | the files changed since another branch |
+| `umarell app/models/post.rb` | one file |
+| `umarell a.rb b.rb lib` | two files and every file under `lib` |
+| `umarell /path/to/ruby-application` | another directory |
+| `umarell --only rubocop,reek` | the project, with these tools only |
+| `umarell --except reek` | the project, with every other tool |
+| `umarell --strict` | the project, and fails when an external tool cannot run |
 
 Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell never rewrites your files. With it, rubocop applies only the corrections it considers safe.
-
-Umarell takes one target. If you pass several, it analyzes the last one and ignores the rest.
-
-`-m` needs a git repository. It picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
-
-With `-m` or a file target, umarell skips bundler-audit and brakeman, because they analyze whole projects. The other tools get only the files they support.
-
-On a whole project, bundler-audit first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 
 ### Sample output
 
 ```
 $ umarell -m
-~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] Running rubocop
+~~~~~~~ [Umarell] Running 12 tools
+
+~~~~~~~ [Umarell] rubocop: failed
 Inspecting 1 file
 C
 
@@ -79,44 +85,87 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
                                                       ^^^^^^^^^^^^^
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
-~~~~~~~ [Umarell] rubocop run complete
-~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] Running reek
+
+~~~~~~~ [Umarell] reek: failed
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
-~~~~~~~ [Umarell] reek run complete
+
 ~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] rubocop: failed
 ~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
 ~~~~~~~ [Umarell] reek: failed
+~~~~~~~ [Umarell] trufflehog: passed
+~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
+~~~~~~~ [Umarell] hadolint: skipped (no supported files)
+~~~~~~~ [Umarell] actionlint: skipped (no supported files)
+~~~~~~~ [Umarell] zizmor: skipped (no supported files)
+~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
+~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
+~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped
 ```
 
-Umarell colours its own lines only on a terminal, and never when `NO_COLOR` is set.
+A tool that printed something gets a line with its state, then its output. A tool that printed nothing, or was skipped, appears only in the summary. The summary lists every tool, and a run of several tools ends with the totals. With `-q`, umarell prints only the failed and advisory tools, then the summary.
+
+The tools run at the same time, and each one prints when it and those before it have finished. With `-a` they run one after another.
+
+On a terminal umarell colours its own lines by state: red for failed, yellow for advisory, green for passed, dim for skipped. It prints them plain into a pipe, when `NO_COLOR` is set and when `TERM` is `dumb`.
+
+### Which files each run checks
+
+`-m` picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
+
+`--changed` adds the files your branch committed since it left the base. The base is `origin/HEAD`, else `origin/main`, else `main`. On a stacked branch, name the branch below yours with `--base`. `-m` and `--changed` do not go together.
+
+With `-m`, `--changed`, a file or several targets, umarell skips bundler-audit, brakeman and qlty, because they analyze whole projects. The other tools get only the files they support.
+
+On a whole project:
+
+* bundler-audit first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
+* trufflehog scans the files changed since the base, and leaves out the rest of the tree and its history.
+* shellcheck and hadolint check only the files git tracks.
+* `smells` is skipped, because it compares the files you select with the base.
 
 ### Options
 
 ```
-Usage: umarell [options] [target]
+$ umarell --help
+Usage: umarell [options] [target ...]
 
--a, --autofix    Autofix violations (if supported)
--m, --modified   Run on modified files
--q, --quiet      Print only failing tools and the summary
--f, --format FORMAT   Output format: text (default) or json
--v, --version    Show version
--h, --help       Show the options
+Options:
+    -a, --autofix        Autofix violations (if supported)
+    -m, --modified       Run on modified files
+    -c, --changed        Run on the files changed since the base
+        --base REF       Compare with REF instead of the default branch
+        --only TOOLS     Run only these tools (comma separated)
+        --except TOOLS   Run all but these tools (comma separated)
+        --strict         Fail when an external tool is not installed
+    -q, --quiet          Print only failing tools and the summary
+    -f, --format FORMAT  Output format: text (default) or json
+    -v, --version        Show version
+    -h, --help           Show this help
+
+Tools:
+    bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
+    shellcheck, hadolint, actionlint, zizmor, smells, qlty
+
+Commands, each with its own --help:
+    umarell coverage     Fail when no spec ran a changed line
+    umarell mutations    List the changes no spec notices
 ```
 
 ### Exit status
 
-* `0`: no tool failed, or `-m` found no modified files.
-* `1`: a tool reported offenses, failed, or is not installed. Also an invalid option, or `-m` outside a git repository.
+* `0`: no tool failed, or `-m`, `--changed` or the targets hold no files.
+* `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 
-A skipped tool does not fail the run. Brakeman is skipped on a project without an `app` folder. bundler-audit needs a `Gemfile.lock`, and the run fails without one.
+A skipped tool does not fail the run, and neither does an advisory one: `smells` prints what it found and leaves the exit status alone. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
+
+The subcommands have [their own statuses](docs/specs.md).
 
 ## Tools included
 
-Umarell runs these tools, in this order. Run it from the project's root directory and each tool reads its usual file there. Umarell adds a configuration only for RuboCop, and only [when it finds none](#configuration).
+Umarell reports these tools in this order, first the gems that come with it, then the external ones. Run it from the project's root directory and each tool reads its usual file there.
 
 | Tool | Looks for | Configuration file |
 | --- | --- | --- |
@@ -126,13 +175,36 @@ Umarell runs these tools, in this order. Run it from the project's root director
 | [erb-lint](https://github.com/Shopify/erb-lint), run as `erb_lint` | style offenses in ERB | `.erb_lint.yml` |
 | [reek](https://github.com/troessner/reek) | code smells | `.reek.yml` |
 
+Brakeman is skipped on a project without an `app` folder.
+
+### External tools
+
+You install these yourself, and umarell runs each one whose binary it finds.
+
+| Tool | Looks for | Configuration file | Install |
+| --- | --- | --- | --- |
+| [trufflehog](https://github.com/trufflesecurity/trufflehog) | secrets in the changed files | none | [trufflehog](https://github.com/trufflesecurity/trufflehog#floppy_disk-installation) |
+| [shellcheck](https://github.com/koalaman/shellcheck) | mistakes in files with an `sh` or `bash` shebang | `.shellcheckrc` | [shellcheck](https://github.com/koalaman/shellcheck#installing) |
+| [hadolint](https://github.com/hadolint/hadolint) | mistakes in the `Dockerfile*` files at the root of the project, `.dockerignore` ones left out | `.hadolint.yaml` | [hadolint](https://github.com/hadolint/hadolint#install) |
+| [actionlint](https://github.com/rhysd/actionlint) | mistakes in GitHub workflows | `.github/actionlint.yaml` | [actionlint](https://github.com/rhysd/actionlint/blob/main/docs/install.md) |
+| [zizmor](https://github.com/zizmorcore/zizmor) | security holes in GitHub workflows, offline | `.github/zizmor.yml` | [zizmor](https://docs.zizmor.sh/installation/) |
+| [smells](https://github.com/qltysh/qlty), run with `qlty` and `reek`, advisory | smells the selected files have now and lacked at the base | `.qlty/qlty.toml` and `.reek.yml` | [qlty](https://github.com/qltysh/qlty#installation) |
+| [qlty](https://github.com/qltysh/qlty) | smells, debt and complexity above the project's limits | `.qlty/qlty.toml`, and the limits in [`.umarell.yml`](docs/configuration.md#umarellyml) | [qlty](https://github.com/qltysh/qlty#installation) |
+
+To confirm that a secret is live, trufflehog sends it to the service it belongs to. Umarell reports the secrets the service confirmed and those trufflehog could not check because of an error. It does not report the others. For each secret it prints the detector, the file and the line, never the secret, so a CI log does not hold it.
+
+## Subcommands
+
+Both subcommands check the change since the base, committed or not:
+
+* [`umarell coverage`](docs/specs.md#umarell-coverage) reads the project's SimpleCov report and fails when no spec ran a changed line.
+* [`umarell mutations`](docs/specs.md#umarell-mutations) undoes one change at a time in a copy of the project, runs the specs, and lists the changes no spec notices.
+
+Each needs some setup in the project first, which [Checking the specs](docs/specs.md) describes. To analyze a folder named `coverage` or `mutations`, write `umarell ./coverage`.
+
 ## Configuration
 
-The [table above](#tools-included) names each tool's file. RuboCop and erb_lint need a few more words:
-
-* **RuboCop without a configuration.** When RuboCop finds none in the project or in your home folder, umarell gives it [its own](config/ruby/rubocop/config.yml). A `.rubocop.yml` in a subfolder still applies to that subfolder, and a `--config` in a `.rubocop` options file still wins. It loads rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder. It enables new cops and wants a rescued exception to be named `error`.
-* **RuboCop with your configuration.** Name the plugins you want under `plugins:`. Umarell installs all seven.
-* **erb_lint's `glob`.** With `-m` or a file target, umarell picks the files with erb_lint's default glob and ignores a `glob` set in `.erb_lint.yml`.
+Each tool reads its own file, named in the [tables above](#tools-included). When RuboCop finds none, umarell gives it one. An optional `.umarell.yml` holds the `qlty` limits and the settings of `umarell mutations`. [Configuration](docs/configuration.md) has the details.
 
 ## CI
 
@@ -149,33 +221,29 @@ With GitHub Actions, add these steps after the checkout:
 
 bundler-audit reads the `Gemfile.lock`, whether you commit it or setup-ruby generates it.
 
-## Use with coding agents
+An external tool that is missing on the runner is skipped, and the job stays green. Install the binaries in an earlier step and add `--strict`, so that a missing one fails the job:
 
-`--format json` prints one JSON document on one line. For the run in [Sample output](#sample-output) it holds this, wrapped here for reading:
-
-```json
-{
-  "version": "2.0.0",
-  "tools": [
-    { "name": "bundler-audit", "status": "skipped" },
-    { "name": "brakeman", "status": "skipped" },
-    { "name": "rubocop", "status": "failed" },
-    { "name": "erb_lint", "status": "skipped" },
-    { "name": "reek", "status": "failed" }
-  ],
-  "offenses": [
-    { "tool": "rubocop", "file": "app/models/post.rb", "line": 11, "rule": "Style/Sample", "message": "Use `sample` instead of `shuffle.first`." },
-    { "tool": "reek", "file": "app/models/post.rb", "line": 11, "rule": "NilCheck", "message": "Post#byline performs a nil-check" }
-  ]
-}
+```yaml
+- run: bundle exec umarell --strict
 ```
 
-* `status` is `passed`, `failed` or `skipped`.
-* A failed tool with no offense to list has an `output` field with what it printed. When the project has no `Gemfile.lock`, bundler-audit prints nothing, so its `output` is `exited with status 1 and printed nothing`. `bundler-audit check` shows the reason.
-* An invalid option, or `-m` outside a git repository, prints its message to standard error and no document.
-* bundler-audit's offenses have `Gemfile.lock` as `file` and `null` as `line`.
-* With a directory target (`umarell some/app --format json`), brakeman's `file` is relative to that directory and the paths from rubocop, erb_lint and reek are relative to the current directory.
-* When `-m` finds no modified files, umarell exits 0 and the document has empty lists: `{"version":"2.0.0","tools":[],"offenses":[]}`.
+`--strict` also fails the tools that compare with the base when git cannot find it. Give `actions/checkout` a `fetch-depth: 0` to fetch the whole history.
+
+For one job per tool, name the tool in each:
+
+```yaml
+strategy:
+  matrix:
+    tool: [rubocop, reek, brakeman]
+steps:
+  - uses: actions/checkout@v7
+  - uses: ruby/setup-ruby@v1
+    with:
+      bundler-cache: true
+  - run: bundle exec umarell --strict --only ${{ matrix.tool }}
+```
+
+## Use with coding agents
 
 Paste this line into the project's `AGENTS.md`:
 
@@ -183,24 +251,7 @@ Paste this line into the project's `AGENTS.md`:
 Before finishing a change, run `bundle exec umarell -m --format json`. Exit status 0 means no analyzer failed; otherwise fix each entry of `offenses` (`file`, `line`, `rule`, `message`), or what a failed tool's `output` says, and run it again.
 ```
 
-Or run umarell after every edit with a Claude Code hook in `.claude/settings.json`:
-
-```json
-{
-  "hooks": {
-    "PostToolUse": [
-      {
-        "matcher": "Edit|Write",
-        "hooks": [
-          { "type": "command", "command": "bundle exec umarell -m -q 1>&2 || exit 2" }
-        ]
-      }
-    ]
-  }
-}
-```
-
-Exit status 2 is what makes Claude Code show the output to Claude.
+`--format json` prints one JSON document with each tool's status and offenses. [JSON output](docs/json-output.md) describes it, and has a Claude Code hook that runs umarell after every edit.
 
 ## Changelog
 

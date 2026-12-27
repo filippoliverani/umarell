@@ -8,4 +8,4 @@ require 'umarell'
 
 $stdout.sync = true
 
-exit Umarell::CLI.new.run
+exit Umarell::CLI.start

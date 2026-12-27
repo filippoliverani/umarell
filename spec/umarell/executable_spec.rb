@@ -52,14 +52,16 @@ describe 'umarell executable' do
     it 'analyzes a modified file whose name is not ASCII in the C locale' do
       File.write('é.rb', code)
 
-      output, = Open3.capture2e(environment.merge('LC_ALL' => 'C'), RbConfig.ruby, executable, '-m')
+      output, = Open3.capture2e(environment.merge('LC_ALL' => 'C'), RbConfig.ruby, executable, '-m',
+                                '--only', 'rubocop')
 
       expect(output.force_encoding(Encoding::UTF_8)).to include('é.rb:3:1: C: [Correctable] Style/RescueStandardError')
     end
 
     # The file and rule of each RuboCop offense in a JSON run
     def rubocop_offenses(extra = {})
-      stdout, = Open3.capture3(environment.merge(extra), RbConfig.ruby, executable, '-m', '--format', 'json')
+      stdout, = Open3.capture3(environment.merge(extra), RbConfig.ruby, executable, '-m', '--only', 'rubocop',
+                               '--format', 'json')
       JSON.parse(stdout.force_encoding(Encoding::UTF_8)).fetch('offenses')
           .select { |offense| offense['tool'] == 'rubocop' }.map { |offense| offense.values_at('file', 'rule') }
     end
@@ -79,7 +81,21 @@ describe 'umarell executable' do
       output, status = Open3.capture2e(environment, RbConfig.ruby, executable)
 
       expect(status.exitstatus).to eq(1)
-      expect(output).to include('noise', 'reek run complete')
+      expect(output).to include("rubocop: failed\nnoise\n").and end_with("1 failed, 4 passed, 7 skipped\n")
+    end
+
+    it 'lists the tools and the subcommands in its help' do
+      output, = Open3.capture2e(environment, RbConfig.ruby, executable, '--help')
+
+      expect(output).to include("Tools:\n    bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog\n",
+                                "    umarell coverage     Fail when no spec ran a changed line\n")
+    end
+
+    it 'says what a subcommand does in its help' do
+      output, = Open3.capture2e(environment, RbConfig.ruby, executable, 'mutations', '-h')
+
+      expect(output)
+        .to start_with("Usage: umarell mutations [options] [path ...]\n\nList the changes no spec notices\n")
     end
 
     it 'exits 0 when every tool passes' do
@@ -95,7 +111,7 @@ describe 'umarell executable' do
 
       output, = Open3.capture2e(environment, RbConfig.ruby, executable)
 
-      expect(output).to include('[Umarell] Running rubocop')
+      expect(output).to include('[Umarell] rubocop: passed')
       expect(output).not_to include("\e[")
     end
 
@@ -119,10 +135,30 @@ describe 'umarell executable' do
       expect(JSON.parse(stdout).fetch('offenses').first.fetch('rule')).to eq('Style/FrozenStringLiteralComment')
     end
 
+    it 'treats coverage as a subcommand and ./coverage as a target' do
+      stub_tools('echo analyzed "$@"', 'undercover' => 'echo checked')
+      File.symlink(`which git`.chomp, File.join(bin, 'git'))
+      commit_a_change_with_coverage
+
+      subcommand, = Open3.capture2e(environment, RbConfig.ruby, executable, 'coverage')
+      target, = Open3.capture2e(environment, RbConfig.ruby, executable, './coverage')
+
+      expect(subcommand).to include("checked\n").and end_with("coverage: passed\n")
+      expect(target).to match(%r{analyzed .*\./coverage$})
+    end
+
+    # A repository whose working tree changes one file and holds a SimpleCov report
+    def commit_a_change_with_coverage
+      init_repository
+      write_files('a.rb' => '', 'coverage/coverage.json' => '{}')
+      commit_all
+      write_files('a.rb' => 'changed')
+    end
+
     # Makes the current directory a Rails application with a shell script standing in for each tool
     def stub_tools(default, scripts = {})
       FileUtils.mkdir_p(['app', bin])
-      Umarell::TOOLS.map(&:name).each do |name|
+      [*Umarell::TOOLS.map(&:name), *scripts.keys].each do |name|
         File.write(File.join(bin, name), "#!/bin/sh\n#{scripts.fetch(name, default)}\n", perm: 0o755)
       end
     end

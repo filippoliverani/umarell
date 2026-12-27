@@ -1,17 +1,18 @@
 # frozen_string_literal: true
 
-require_relative '../banner'
+require_relative 'text'
 
 module Umarell
   module Reporters
-    # The tools write to the terminal themselves; this adds the skip and summary lines
-    class Live
-      def report(outcome)
-        puts Banner.line(outcome) if outcome.state == :skipped
+    # Says what is running, prints what each tool printed under the tool's line, then the summary
+    class Live < Text
+      # Printed before any tool is done, so a long run is never a silent one
+      def start(names)
+        puts Banner.running(names), ''
       end
 
-      def finish(outcomes)
-        outcomes.each { |outcome| puts Banner.line(outcome) }
+      def report(outcome)
+        puts outcome.transcript
       end
     end
   end

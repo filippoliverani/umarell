@@ -1,0 +1,130 @@
+# frozen_string_literal: true
+
+require_relative 'changes'
+require_relative 'git'
+require_relative 'spec_map'
+
+module Umarell
+  # What one tool is pointed at for one request: paths, or the reason it has nothing to check
+  Target = Data.define(:paths, :skip_reason) do
+    def self.of(paths, empty: 'no supported files')
+      new(paths:, skip_reason: (empty if paths.empty?))
+    end
+
+    def self.none(reason)
+      new(paths: [], skip_reason: reason)
+    end
+  end
+
+  # One function per kind of target a tool row can name
+  module Targets
+    # The first line of a sh or bash script, for git grep and for Ruby
+    SHEBANG = '^#!.*[/ ](ba)?sh( |$)'
+    DOCKERFILES = 'Dockerfile*'
+    WORKFLOWS = '.github/workflows/*.{yml,yaml}'
+
+    module_function
+
+    def files(pattern = '*')
+      ->(request) { Target.of(request.paths(pattern)) }
+    end
+
+    def project(request)
+      request.whole_project? ? Target.of([request.project]) : Target.none('runs only on the whole project')
+    end
+
+    def rails_app(request)
+      request.rails? ? project(request) : Target.none('not a Rails application: no app folder')
+    end
+
+    def limited_project(request)
+      return Target.none('no limit set in .umarell.yml') if request.whole_project? && request.config.limits.empty?
+
+      project(request)
+    end
+
+    # The selected files, in the paths git and Qlty name them with
+    def smell_sources(request)
+      return Target.none('runs only on selected files') if request.whole_project?
+      return Target.none('no .qlty/qlty.toml') unless File.file?(File.join(request.project, '.qlty/qlty.toml'))
+
+      Target.of(relative(request.files).select { |path| File.file?(path) })
+    end
+
+    # Without paths undercover takes every change since the base
+    def coverage(request)
+      return Target.of(request.files) unless request.whole_project?
+
+      Changes.new(request.base).files.empty? ? Target.none('no changed files') : Target.of([request.project])
+    end
+
+    # The changed sources and the specs that cover them, or those among the given paths
+    def mutants(request)
+      map = SpecMap.for(request.project)
+      files = request.files
+      return mutation_paths(map.sources(files), SpecMap.given_specs(files)) unless request.whole_project?
+
+      changed_mutants(map, Changes.new(request.base))
+    end
+
+    def changed_mutants(map, changes)
+      files = changes.files
+      mutation_paths(map.sources(files), map.specs(files, changes.deleted))
+    end
+
+    def mutation_paths(sources, specs)
+      return Target.none('no changed source files') if sources.empty?
+
+      specs.empty? ? Target.none('no specs to run the mutants against') : Target.of(sources + specs)
+    end
+
+    # Paths in the form git prints them, relative to the current directory
+    def relative(paths)
+      paths.map { |path| File.expand_path(path).delete_prefix("#{Dir.pwd}/") }
+    end
+
+    # The files to scan for secrets: the selected ones, or on the whole project the ones changed since the base
+    def secrets(request)
+      return Target.of(request.files) unless request.whole_project?
+
+      Target.of(Changes.new(request.base, chdir: request.project).files, empty: 'no changed files')
+    end
+
+    def shell_scripts(request)
+      return Target.of(tracked_shell_scripts(request.project)) if request.whole_project?
+
+      Target.of(request.files.select { |path| shell_script?(path) })
+    end
+
+    # git grep matches any line of a file, and exits 1 when nothing matches
+    def tracked_shell_scripts(project)
+      Git.list('grep', '-lIzE', SHEBANG, chdir: project, statuses: [0, 1])
+         .select { |path| shell_script?(File.join(project, path)) }
+    end
+
+    def dockerfiles(request)
+      paths = request.whole_project? ? tracked_dockerfiles(request.project) : matching(request, DOCKERFILES)
+      Target.of(paths.reject { |path| path.end_with?('.dockerignore') })
+    end
+
+    def tracked_dockerfiles(project)
+      Git.list('ls-files', '-z', '--', DOCKERFILES, chdir: project)
+         .select { |path| File.file?(File.join(project, path)) }
+    end
+
+    def workflows(request)
+      return Target.of(matching(request, WORKFLOWS)) unless request.whole_project?
+
+      Target.of(Dir.glob(WORKFLOWS, base: request.project).sort)
+    end
+
+    # The selected files whose path matches
+    def matching(request, pattern)
+      relative(request.files).select { |path| File.fnmatch?(pattern, path, File::FNM_EXTGLOB) }
+    end
+
+    def shell_script?(path)
+      File.file?(path) && File.open(path, 'rb', &:gets).to_s.match?(SHEBANG)
+    end
+  end
+end

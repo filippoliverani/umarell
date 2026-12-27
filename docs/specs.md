@@ -1,0 +1,120 @@
+# Checking the specs
+
+`umarell coverage` and `umarell mutations` check the change since the base, committed or not. The base is the one [`--changed` uses](../README.md#which-files-each-run-checks), and `--base` names another.
+
+```
+Usage: umarell coverage [options] [path ...]
+Usage: umarell mutations [options] [path ...]
+```
+
+They take `--base`, `-q`, `-f` and `-h`, which work as in [Options](../README.md#options).
+
+They need a git repository and a base to compare with, and stop with exit status 1 without them.
+
+## umarell coverage
+
+Runs [undercover](https://github.com/grodowski/undercover) on the project's SimpleCov report and fails when a changed line or branch was not run by any spec. With paths, it checks only the changes in those files.
+
+Make SimpleCov write the report, at the top of `spec/spec_helper.rb`:
+
+```ruby
+require 'simplecov'
+require 'undercover/simplecov_formatter'
+
+SimpleCov.formatter = SimpleCov::Formatter::Undercover
+SimpleCov.start do
+  add_filter(%r{^/spec/})
+  enable_coverage(:branch)
+end
+```
+
+Then run the specs before each check:
+
+```sh
+bundle exec rspec
+bundle exec umarell coverage
+```
+
+Here the change added an early return for `nil`, and no spec takes it:
+
+```
+$ umarell coverage
+~~~~~~~ [Umarell] Running coverage
+
+~~~~~~~ [Umarell] coverage: failed
+undercover: 👮‍♂️ some methods have no test coverage! Please add specs for methods listed below
+🚨 1) node `add` type: instance method,
+      loc: lib/tally.rb:4:8, coverage: 50.0%
+4:   def add(number) hits: n/a
+5:     return @total if number.nil? hits: 1 branches: 1/2
+6: 
+7:     @total += number hits: 1
+8:   end hits: n/a
+Undercover finished in 0.0168s
+
+~~~~~~~ [Umarell] coverage: failed
+```
+
+* `0`: every changed line that can run was run, or nothing changed.
+* `1`: a changed line was not run, or there is no `coverage/coverage.json`.
+
+By default undercover leaves out the files under `test`, `spec`, `db`, `config` and `vendor`.
+
+A report older than the sources proves nothing. Undercover warns about it and still exits 0, so run the specs again after every edit.
+
+While undercover runs, umarell stages new files, because undercover reads only what git tracks, and it puts the index back afterwards. If the process is killed before that, `git reset` unstages them.
+
+## umarell mutations
+
+Undoes one change at a time in a copy of the project and runs the specs of the changed files against each copy. When the specs still pass, no spec notices that change: the mutant survived.
+
+It takes the changed files under `lib`, and under `app` when the project has one. For the change above, in a project that [records its spec runs](#which-specs-it-runs), it prints:
+
+```
+$ umarell mutations
+~~~~~~~ [Umarell] Running mutations
+
+~~~~~~~ [Umarell] mutations: advisory
+Specs: spec/tally_spec.rb
+Spec selection: per mutant, from the recorded coverage run
+lib/tally.rb:5 revert 2-line hunk: SURVIVED
+Mutants: 1, survived: 1, unproven: 0, advisory
+
+~~~~~~~ [Umarell] mutations: advisory
+```
+
+After `Running mutations`, umarell prints nothing until the check ends, and that can take minutes.
+
+* `0`: the check ran, survivors or not. They are advisory.
+* `1`: the specs fail before any mutation.
+
+### Before the first run
+
+* Ignore `tmp/mutants` in git. That is where the copies live.
+* With more than one worker and a database, create one test database per worker, as [parallel_tests](https://github.com/grosser/parallel_tests) does. Each copy runs with its own `TEST_ENV_NUMBER`: empty for the first, then `2`, `3` and so on.
+* List under [`mutations.copy` and `mutations.link`](configuration.md#umarellyml) the ignored files the specs need. A link to a folder outside the project is left out of the copies too, unless `mutations.link` names it.
+
+### Which changes it undoes
+
+In a new file it empties one method at a time instead of undoing the change.
+
+It leaves out a change that only deletes lines, or that adds only comments and blank lines, so `Mutants: 0` can also mean that there was nothing to undo. When it leaves out changes that only delete lines, a line below the totals counts them: `Changes that only delete lines, not checked: 2`.
+
+### Which specs it runs
+
+| Project | Source | Spec |
+| --- | --- | --- |
+| without an `app` folder | `lib/tally.rb` | `spec/tally_spec.rb` |
+| with an `app` folder | `lib/tally.rb` | `spec/lib/tally_spec.rb` |
+| | `app/models/post.rb` | `spec/models/post_spec.rb` |
+| | `app/controllers/posts_controller.rb` | `spec/controllers/posts_controller_spec.rb` and `spec/requests/posts_controller_spec.rb` |
+
+To choose the files yourself, name the sources and the specs: `umarell mutations lib/tally.rb spec/tally_spec.rb`.
+
+To run only the specs that reach each mutant, add this line after `SimpleCov.start`, ignore `coverage` in git too, and run the specs before the check:
+
+```ruby
+require 'umarell/rspec'
+```
+
+It records what each spec process ran, so it narrows the choice when the specs run in several processes. Umarell uses the record only when that run passed and no file has changed since. Otherwise it runs every selected spec for every mutant, and says so.

@@ -4,17 +4,27 @@ describe Umarell::Banner do
   let(:terminal) { instance_double(IO, tty?: true) }
 
   it 'colours its lines on a terminal' do
-    expect(described_class.line('x', described_class.style(terminal, {})))
+    expect(format(described_class.style(:accent, terminal, {}), 'x'))
       .to eq("\e[1;94m~~~~~~~ [Umarell] x\e[0m")
   end
 
+  it 'draws a line for the state of its tool' do
+    styles = %i[failed advisory passed skipped].map { |state| described_class.style(state, terminal, {}) }
+
+    expect(styles.map { |style| style[/\e\[[\d;]+m/] }).to eq(["\e[1;31m", "\e[33m", "\e[32m", "\e[2m"])
+  end
+
+  it 'prints plain lines on a dumb terminal' do
+    expect(format(described_class.style(:failed, terminal, { 'TERM' => 'dumb' }), 'x')).to eq('~~~~~~~ [Umarell] x')
+  end
+
   it 'prints plain lines when NO_COLOR is set' do
-    expect(described_class.line('x', described_class.style(terminal, { 'NO_COLOR' => '1' })))
+    expect(format(described_class.style(:failed, terminal, { 'NO_COLOR' => '1' }), 'x'))
       .to eq('~~~~~~~ [Umarell] x')
   end
 
   it 'ignores an empty NO_COLOR' do
-    expect(described_class.line('x', described_class.style(terminal, { 'NO_COLOR' => '' })))
+    expect(format(described_class.style(:accent, terminal, { 'NO_COLOR' => '' }), 'x'))
       .to eq("\e[1;94m~~~~~~~ [Umarell] x\e[0m")
   end
 end

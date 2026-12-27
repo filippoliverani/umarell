@@ -1,0 +1,210 @@
+
+[
+  {
+    "tool": "qlty",
+    "driver": "duplication",
+    "ruleKey": "similar-code",
+    "message": "Found 35 lines of similar code in 2 locations (mass = 322)",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_DUPLICATION",
+    "snippet": "class Invoice\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend\n",
+    "snippetWithContext": "class Invoice\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend",
+    "effortMinutes": 110,
+    "value": 35,
+    "valueDelta": 20,
+    "location": {
+      "path": "lib/invoice.rb",
+      "range": {
+        "startLine": 1,
+        "endLine": 35,
+        "startByte": 0,
+        "endByte": 1462
+      }
+    },
+    "otherLocations": [
+      {
+        "path": "lib/receipt.rb",
+        "range": {
+          "startLine": 1,
+          "endLine": 35
+        }
+      }
+    ],
+    "properties": {
+      "structural_hash": "02799efb053613f886512f6619019eb1",
+      "mass": 322.0,
+      "node_kind": "program",
+      "threshold": 15.0,
+      "actual": 35.0,
+      "identical": false
+    },
+    "mode": "MODE_COMMENT"
+  },
+  {
+    "tool": "qlty",
+    "driver": "duplication",
+    "ruleKey": "similar-code",
+    "message": "Found 35 lines of similar code in 2 locations (mass = 322)",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_DUPLICATION",
+    "snippet": "class Receipt\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend\n",
+    "snippetWithContext": "class Receipt\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend",
+    "effortMinutes": 110,
+    "value": 35,
+    "valueDelta": 20,
+    "location": {
+      "path": "lib/receipt.rb",
+      "range": {
+        "startLine": 1,
+        "endLine": 35,
+        "startByte": 0,
+        "endByte": 1462
+      }
+    },
+    "otherLocations": [
+      {
+        "path": "lib/invoice.rb",
+        "range": {
+          "startLine": 1,
+          "endLine": 35
+        }
+      }
+    ],
+    "properties": {
+      "structural_hash": "02799efb053613f886512f6619019eb1",
+      "mass": 322.0,
+      "node_kind": "program",
+      "identical": false,
+      "threshold": 15.0,
+      "actual": 35.0
+    },
+    "mode": "MODE_COMMENT"
+  },
+  {
+    "tool": "qlty",
+    "driver": "structure",
+    "ruleKey": "function-complexity",
+    "message": "Function with high complexity (count = 28): total",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_STRUCTURE",
+    "snippet": "def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end",
+    "snippetWithContext": "class Invoice\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend",
+    "effortMinutes": 60,
+    "value": 28,
+    "valueDelta": 10,
+    "location": {
+      "path": "lib/invoice.rb",
+      "range": {
+        "startLine": 2,
+        "startColumn": 3,
+        "endLine": 33,
+        "endColumn": 6,
+        "startByte": 16,
+        "endByte": 1457
+      }
+    },
+    "properties": {
+      "threshold": 18.0,
+      "actual": 28.0
+    },
+    "partialFingerprints": {
+      "function.name": "total"
+    },
+    "mode": "MODE_COMMENT"
+  },
+  {
+    "tool": "qlty",
+    "driver": "structure",
+    "ruleKey": "function-complexity",
+    "message": "Function with high complexity (count = 28): total",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_STRUCTURE",
+    "snippet": "def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end",
+    "snippetWithContext": "class Receipt\n  def total(order, limit)\n    total = 0\n    value1 = order.fetch(:line1) * order.fetch(:rate1) + 1\n    total += value1 if value1 > limit\n    value2 = order.fetch(:line2) * order.fetch(:rate2) + 2\n    total += value2 if value2 > limit\n    value3 = order.fetch(:line3) * order.fetch(:rate3) + 3\n    total += value3 if value3 > limit\n    value4 = order.fetch(:line4) * order.fetch(:rate4) + 4\n    total += value4 if value4 > limit\n    value5 = order.fetch(:line5) * order.fetch(:rate5) + 5\n    total += value5 if value5 > limit\n    value6 = order.fetch(:line6) * order.fetch(:rate6) + 6\n    total += value6 if value6 > limit\n    value7 = order.fetch(:line7) * order.fetch(:rate7) + 7\n    total += value7 if value7 > limit\n    value8 = order.fetch(:line8) * order.fetch(:rate8) + 8\n    total += value8 if value8 > limit\n    value9 = order.fetch(:line9) * order.fetch(:rate9) + 9\n    total += value9 if value9 > limit\n    value10 = order.fetch(:line10) * order.fetch(:rate10) + 10\n    total += value10 if value10 > limit\n    value11 = order.fetch(:line11) * order.fetch(:rate11) + 11\n    total += value11 if value11 > limit\n    value12 = order.fetch(:line12) * order.fetch(:rate12) + 12\n    total += value12 if value12 > limit\n    value13 = order.fetch(:line13) * order.fetch(:rate13) + 13\n    total += value13 if value13 > limit\n    value14 = order.fetch(:line14) * order.fetch(:rate14) + 14\n    total += value14 if value14 > limit\n    total\n  end\nend",
+    "effortMinutes": 60,
+    "value": 28,
+    "valueDelta": 10,
+    "location": {
+      "path": "lib/receipt.rb",
+      "range": {
+        "startLine": 2,
+        "startColumn": 3,
+        "endLine": 33,
+        "endColumn": 6,
+        "startByte": 16,
+        "endByte": 1457
+      }
+    },
+    "properties": {
+      "actual": 28.0,
+      "threshold": 18.0
+    },
+    "partialFingerprints": {
+      "function.name": "total"
+    },
+    "mode": "MODE_COMMENT"
+  },
+  {
+    "tool": "qlty",
+    "driver": "structure",
+    "ruleKey": "function-parameters",
+    "message": "Function with many parameters (count = 7): total",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_STRUCTURE",
+    "snippet": "(a, b, c, d, e, f, g)",
+    "snippetWithContext": "class Price\n  def total(a, b, c, d, e, f, g)\n    if a\n      if b\n        if c\n          if d\n            if e\n              f + g\n            end\n          end\n        end\n      end",
+    "effortMinutes": 17,
+    "value": 7,
+    "valueDelta": 1,
+    "location": {
+      "path": "lib/price.rb",
+      "range": {
+        "startLine": 2,
+        "startColumn": 12,
+        "endLine": 2,
+        "endColumn": 33,
+        "startByte": 23,
+        "endByte": 44
+      }
+    },
+    "properties": {
+      "threshold": 6.0,
+      "actual": 7.0
+    },
+    "mode": "MODE_COMMENT"
+  },
+  {
+    "tool": "qlty",
+    "driver": "structure",
+    "ruleKey": "nested-control-flow",
+    "message": "Deeply nested control flow (level = 5)",
+    "level": "LEVEL_MEDIUM",
+    "language": "LANGUAGE_RUBY",
+    "category": "CATEGORY_STRUCTURE",
+    "snippet": "if e\n              f + g\n            end",
+    "snippetWithContext": "class Price\n  def total(a, b, c, d, e, f, g)\n    if a\n      if b\n        if c\n          if d\n            if e\n              f + g\n            end\n          end\n        end\n      end\n    end\n  end\nend",
+    "effortMinutes": 15,
+    "value": 5,
+    "location": {
+      "path": "lib/price.rb",
+      "range": {
+        "startLine": 7,
+        "startColumn": 13,
+        "endLine": 9,
+        "endColumn": 16,
+        "startByte": 105,
+        "endByte": 145
+      }
+    },
+    "properties": {
+      "threshold": 5.0,
+      "actual": 5.0
+    },
+    "mode": "MODE_COMMENT"
+  }
+]

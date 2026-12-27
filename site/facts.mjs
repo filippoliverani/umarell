@@ -7,21 +7,35 @@ export const gemfile = "gem 'umarell', require: false, group: %i[development tes
 
 export const bundleExec = "bundle install\nbundle exec umarell";
 
-export const usage = "Usage: umarell [options] [target]";
+export const help = `Usage: umarell [options] [target ...]
 
-export const options = [
-  "-a, --autofix    Autofix violations (if supported)",
-  "-m, --modified   Run on modified files",
-  "-q, --quiet      Print only failing tools and the summary",
-  "-f, --format FORMAT   Output format: text (default) or json",
-  "-v, --version    Show version",
-  "-h, --help       Show the options",
-];
+Options:
+    -a, --autofix        Autofix violations (if supported)
+    -m, --modified       Run on modified files
+    -c, --changed        Run on the files changed since the base
+        --base REF       Compare with REF instead of the default branch
+        --only TOOLS     Run only these tools (comma separated)
+        --except TOOLS   Run all but these tools (comma separated)
+        --strict         Fail when an external tool is not installed
+    -q, --quiet          Print only failing tools and the summary
+    -f, --format FORMAT  Output format: text (default) or json
+    -v, --version        Show version
+    -h, --help           Show this help
+
+Tools:
+    bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
+    shellcheck, hadolint, actionlint, zizmor, smells, qlty
+
+Commands, each with its own --help:
+    umarell coverage     Fail when no spec ran a changed line
+    umarell mutations    List the changes no spec notices`;
 
 // Each item is README fragments the page joins with ": ".
 export const requirements = [
   ["MRI 3.3+"],
-  ["git, for `-m` and for the advisory database bundler-audit downloads"],
+  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells` and the advisory database bundler-audit downloads"],
+  ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
+  ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
   ["bundler-audit needs a `Gemfile.lock`, and the run fails without one."],
   ["Brakeman is skipped on a project without an `app` folder."],
 ];
@@ -32,14 +46,21 @@ export const tools = {
   rubocop: "[rubocop](https://github.com/rubocop/rubocop)",
   "erb-lint": "[erb-lint](https://github.com/Shopify/erb-lint)",
   reek: "[reek](https://github.com/troessner/reek)",
+  trufflehog: "[trufflehog](https://github.com/trufflesecurity/trufflehog)",
+  shellcheck: "[shellcheck](https://github.com/koalaman/shellcheck)",
+  hadolint: "[hadolint](https://github.com/hadolint/hadolint)",
+  actionlint: "[actionlint](https://github.com/rhysd/actionlint)",
+  zizmor: "[zizmor](https://github.com/zizmorcore/zizmor)",
+  smells: "[smells](https://github.com/qltysh/qlty)",
+  qlty: "[qlty](https://github.com/qltysh/qlty)",
 };
 
 export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 
 export const sample = `$ umarell -m
-~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] Running rubocop
+~~~~~~~ [Umarell] Running 12 tools
+
+~~~~~~~ [Umarell] rubocop: failed
 Inspecting 1 file
 C
 
@@ -50,17 +71,24 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
                                                       ^^^^^^^^^^^^^
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
-~~~~~~~ [Umarell] rubocop run complete
-~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] Running reek
+
+~~~~~~~ [Umarell] reek: failed
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
-~~~~~~~ [Umarell] reek run complete
+
 ~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
 ~~~~~~~ [Umarell] rubocop: failed
 ~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] reek: failed`;
+~~~~~~~ [Umarell] reek: failed
+~~~~~~~ [Umarell] trufflehog: passed
+~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
+~~~~~~~ [Umarell] hadolint: skipped (no supported files)
+~~~~~~~ [Umarell] actionlint: skipped (no supported files)
+~~~~~~~ [Umarell] zizmor: skipped (no supported files)
+~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
+~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
+~~~~~~~ [Umarell] 2 failed, 1 passed, 9 skipped`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:
