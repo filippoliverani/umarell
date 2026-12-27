@@ -1,5 +1,6 @@
 Gemfile.lock
 /*.gem
+/pkg
 # the promo site's installed packages and build output
 site/node_modules
 site/dist
