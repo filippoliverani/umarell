@@ -16,7 +16,7 @@ describe Umarell::Progress do
 
     progress.above { terminal.puts 'Running 2 tools' }
 
-    expect(terminal.string).to eq("\r\e[2KRunning 2 tools\n~~~~~~~ [Umarell] waiting for reek, rubocop")
+    expect(terminal.string).to eq("\r\e[2KRunning 2 tools\nwaiting for reek, rubocop")
   end
 
   it 'redraws the line without a tool that is done' do
@@ -24,7 +24,7 @@ describe Umarell::Progress do
 
     progress.done('reek')
 
-    expect(terminal.string).to eq("\r\e[2K~~~~~~~ [Umarell] waiting for rubocop")
+    expect(terminal.string).to eq("\r\e[2Kwaiting for rubocop")
   end
 
   it 'leaves an empty line when every tool is done' do
@@ -37,11 +37,11 @@ describe Umarell::Progress do
   end
 
   it 'cuts the line before the last column of the terminal' do
-    progress = described_class.for(%w[bundler-audit brakeman rubocop], terminal, {})
+    progress = described_class.for(%w[bundler-audit brakeman rubocop erb_lint reek], terminal, {})
 
     progress.above { nil }
 
-    expect(terminal.string).to eq("\r\e[2K~~~~~~~ [Umarell] waiting for bundler-audit, bra…")
+    expect(terminal.string).to eq("\r\e[2Kwaiting for bundler-audit, brakeman, rubocop, er…")
   end
 
   it 'draws nothing into a pipe' do

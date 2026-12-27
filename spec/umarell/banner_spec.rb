@@ -6,7 +6,7 @@ describe Umarell::Banner do
 
   it 'colours its lines on a terminal' do
     expect(format(described_class.style(:accent, terminal, {}), 'x'))
-      .to eq("\e[1;94m~~~~~~~ [Umarell] x\e[0m")
+      .to eq("\e[1;94mx\e[0m")
   end
 
   it 'draws a line for the state of its tool' do
@@ -16,35 +16,39 @@ describe Umarell::Banner do
   end
 
   it 'prints plain lines on a dumb terminal' do
-    expect(format(described_class.style(:failed, terminal, { 'TERM' => 'dumb' }), 'x')).to eq('~~~~~~~ [Umarell] x')
+    expect(format(described_class.style(:failed, terminal, { 'TERM' => 'dumb' }), 'x')).to eq('x')
   end
 
   it 'prints plain lines when NO_COLOR is set' do
     expect(format(described_class.style(:failed, terminal, { 'NO_COLOR' => '1' }), 'x'))
-      .to eq('~~~~~~~ [Umarell] x')
+      .to eq('x')
   end
 
   it 'ignores an empty NO_COLOR' do
     expect(format(described_class.style(:accent, terminal, { 'NO_COLOR' => '' }), 'x'))
-      .to eq("\e[1;94m~~~~~~~ [Umarell] x\e[0m")
+      .to eq("\e[1;94mx\e[0m")
   end
 
   it 'colours its lines in a pipe when FORCE_COLOR is set' do
     expect(format(described_class.style(:failed, pipe, { 'FORCE_COLOR' => '1' }), 'x'))
-      .to eq("\e[1;31m~~~~~~~ [Umarell] x\e[0m")
+      .to eq("\e[1;31mx\e[0m")
   end
 
   it 'prints plain lines in a pipe when FORCE_COLOR is 0' do
-    expect(format(described_class.style(:failed, pipe, { 'FORCE_COLOR' => '0' }), 'x')).to eq('~~~~~~~ [Umarell] x')
+    expect(format(described_class.style(:failed, pipe, { 'FORCE_COLOR' => '0' }), 'x')).to eq('x')
   end
 
   it 'prints plain lines when NO_COLOR and FORCE_COLOR are both set' do
     expect(format(described_class.style(:failed, pipe, { 'NO_COLOR' => '1', 'FORCE_COLOR' => '1' }), 'x'))
-      .to eq('~~~~~~~ [Umarell] x')
+      .to eq('x')
   end
 
   it 'colours its lines on a dumb terminal when FORCE_COLOR is set' do
     expect(format(described_class.style(:failed, terminal, { 'TERM' => 'dumb', 'FORCE_COLOR' => '1' }), 'x'))
-      .to eq("\e[1;31m~~~~~~~ [Umarell] x\e[0m")
+      .to eq("\e[1;31mx\e[0m")
+  end
+
+  it 'marks a heading' do
+    expect(described_class.heading('x', :failed)).to eq('==> x')
   end
 end

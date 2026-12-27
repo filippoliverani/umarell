@@ -72,9 +72,9 @@ Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell neve
 
 ```
 $ umarell -m
-~~~~~~~ [Umarell] Running 14 tools
+==> Running 14 tools
 
-~~~~~~~ [Umarell] rubocop: failed in 1.5s
+==> rubocop: failed in 1.5s
 Inspecting 1 file
 C
 
@@ -86,28 +86,28 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
-~~~~~~~ [Umarell] reek: failed in 1.0s
+==> reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
-~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] rubocop: failed in 1.5s
-~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] reek: failed in 1.0s
-~~~~~~~ [Umarell] trufflehog: passed in 0.9s
-~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
-~~~~~~~ [Umarell] hadolint: skipped (no supported files)
-~~~~~~~ [Umarell] actionlint: skipped (no supported files)
-~~~~~~~ [Umarell] zizmor: skipped (no supported files)
-~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
-~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
-~~~~~~~ [Umarell] escapes: passed in 0.1s
-~~~~~~~ [Umarell] 2 failed, 2 passed, 10 skipped in 1.6s
+bundler-audit  skipped  runs only on the whole project
+brakeman       skipped  runs only on the whole project
+rubocop        failed   1.5s
+erb_lint       skipped  no supported files
+reek           failed   1.0s
+trufflehog     passed   0.9s
+shellcheck     skipped  no supported files
+hadolint       skipped  no supported files
+actionlint     skipped  no supported files
+zizmor         skipped  no supported files
+smells         skipped  no .qlty/qlty.toml
+qlty           skipped  runs only on the whole project
+cassettes      skipped  no cassettes
+escapes        passed   0.1s
+==> 2 failed, 2 passed, 10 skipped in 1.6s
 ```
 
-A tool that failed, and an advisory tool with findings, gets a line with its state, then its output. A tool that passed prints nothing and appears only in the summary, as a skipped one does. `--verbose` prints the output of passing tools too. The summary lists every tool with the seconds it took, and a run of several tools ends with the totals and the seconds of the whole run. The tools run at the same time, so the run takes about as long as its slowest tool. With `-q`, umarell also leaves out the `Running` line.
+A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed prints nothing and appears only in the summary, as a skipped one does. `--verbose` prints the output of passing tools too. The summary is a table with one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run. The tools run at the same time, so the run takes about as long as its slowest tool. With `-q`, umarell also leaves out the `Running` line.
 
 The tools run at the same time, and each one prints when it and those before it have finished. With `-a` they run one after another.
 

@@ -112,7 +112,7 @@ describe 'umarell executable' do
 
       output, = Open3.capture2e(environment, RbConfig.ruby, executable)
 
-      expect(output).to include('[Umarell] rubocop: passed')
+      expect(output).to match(/^rubocop +passed/)
       expect(output).not_to include("\e[")
     end
 
@@ -122,7 +122,7 @@ describe 'umarell executable' do
       output, = Open3.capture2e(environment, RbConfig.ruby, executable)
 
       expect(output).not_to include('noise')
-      expect(output).to include('rubocop: passed')
+      expect(output).to match(/^rubocop +passed/)
     end
 
     it 'prints JSON and exits 1 with --format json' do
@@ -144,7 +144,7 @@ describe 'umarell executable' do
       subcommand, = Open3.capture2e(environment, RbConfig.ruby, executable, 'coverage', '--verbose')
       target, = Open3.capture2e(environment, RbConfig.ruby, executable, './coverage', '--verbose')
 
-      expect(subcommand).to include("checked\n").and match(/coverage: passed in \d+\.\ds\n\z/)
+      expect(subcommand).to include("checked\n").and match(/^coverage  passed  \d+\.\ds\n\z/)
       expect(target).to match(%r{analyzed .*\./coverage$})
     end
 

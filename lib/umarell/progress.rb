@@ -47,13 +47,16 @@ module Umarell
     private
 
     def line
-      Banner.line(fitted("waiting for #{@waiting.join(', ')}"))
+      Banner.paint(fitted("waiting for #{@waiting.join(', ')}"))
     end
 
-    # Cut to what the terminal's width leaves after the prefix: a line that wraps cannot be erased
+    # Cut before the terminal's last column: a line that wraps cannot be erased
     def fitted(text)
-      room = columns - format(Banner::PLAIN, '').size - 1
       text.size > room ? "#{text[0, [room - 1, 0].max]}…" : text
+    end
+
+    def room
+      columns - 1
     end
 
     # A terminal that does not know its width says 0

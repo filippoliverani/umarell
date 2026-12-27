@@ -62,9 +62,9 @@ export const tools = {
 export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 
 export const sample = `$ umarell -m
-~~~~~~~ [Umarell] Running 14 tools
+==> Running 14 tools
 
-~~~~~~~ [Umarell] rubocop: failed in 1.5s
+==> rubocop: failed in 1.5s
 Inspecting 1 file
 C
 
@@ -76,25 +76,25 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
-~~~~~~~ [Umarell] reek: failed in 1.0s
+==> reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
-~~~~~~~ [Umarell] bundler-audit: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] brakeman: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] rubocop: failed in 1.5s
-~~~~~~~ [Umarell] erb_lint: skipped (no supported files)
-~~~~~~~ [Umarell] reek: failed in 1.0s
-~~~~~~~ [Umarell] trufflehog: passed in 0.9s
-~~~~~~~ [Umarell] shellcheck: skipped (no supported files)
-~~~~~~~ [Umarell] hadolint: skipped (no supported files)
-~~~~~~~ [Umarell] actionlint: skipped (no supported files)
-~~~~~~~ [Umarell] zizmor: skipped (no supported files)
-~~~~~~~ [Umarell] smells: skipped (no .qlty/qlty.toml)
-~~~~~~~ [Umarell] qlty: skipped (runs only on the whole project)
-~~~~~~~ [Umarell] cassettes: skipped (no cassettes)
-~~~~~~~ [Umarell] escapes: passed in 0.1s
-~~~~~~~ [Umarell] 2 failed, 2 passed, 10 skipped in 1.6s`;
+bundler-audit  skipped  runs only on the whole project
+brakeman       skipped  runs only on the whole project
+rubocop        failed   1.5s
+erb_lint       skipped  no supported files
+reek           failed   1.0s
+trufflehog     passed   0.9s
+shellcheck     skipped  no supported files
+hadolint       skipped  no supported files
+actionlint     skipped  no supported files
+zizmor         skipped  no supported files
+smells         skipped  no .qlty/qlty.toml
+qlty           skipped  runs only on the whole project
+cassettes      skipped  no cassettes
+escapes        passed   0.1s
+==> 2 failed, 2 passed, 10 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:

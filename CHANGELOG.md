@@ -6,7 +6,7 @@
 
 - On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. It is redrawn as tools end and is gone when the run is done. A pipe, a file and a dumb terminal do not get it.
 - An unknown tool name or option names the closest one: `unknown tool: rubocp (did you mean rubocop?)`.
-- The line of a tool that ran ends with the seconds it took, as in `rubocop: failed in 1.5s`, and the totals with the seconds of the whole run. A script that matches `rubocop: failed` at the end of a line needs the new ending.
+- The summary shows the seconds each tool took, as in `rubocop  failed  1.5s`, and the totals end with the seconds of the whole run.
 - In the JSON document each tool that ran has `seconds`, the time it took, as in `{"name":"rubocop","status":"failed","seconds":1.5}`. A skipped tool has none.
 - `--verbose` prints the output of passing tools.
 - `--format github` prints one GitHub Actions annotation per finding, so the findings show on the pull request's diff. [GitHub annotations](docs/github-annotations.md) describes it.
@@ -17,6 +17,8 @@
 ### Changed
 
 - A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
+- Umarell's own lines start with `==> ` where they started with `~~~~~~~ [Umarell] `: the opening line, the line above a tool's output and the totals.
+- The summary is a table with one row per tool: name, state, then the seconds it took or the reason it was skipped. A script that matched `rubocop: failed` in the summary matches `^rubocop +failed` now, or reads `--format json`.
 - `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.

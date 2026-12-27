@@ -35,9 +35,14 @@ module Umarell
       tool.advisory? && offenses.any? ? :advisory : :passed
     end
 
-    # The line umarell prints for the tool, such as "rubocop: failed in 1.5s"
+    # The line umarell prints above what the tool has to say, such as "rubocop: failed in 1.5s"
     def to_s
-      skip_reason ? "#{name}: skipped (#{skip_reason})" : "#{name}: #{state} in #{Banner.seconds(seconds)}"
+      "#{name}: #{state} in #{Banner.seconds(seconds)}"
+    end
+
+    # The tool's row of the summary
+    def cells
+      [name, state.to_s, skip_reason || Banner.seconds(seconds)]
     end
 
     def offenses
@@ -51,7 +56,7 @@ module Umarell
 
     # The tool's line, drawn for its state
     def line
-      Banner.line(self, state)
+      Banner.heading(to_s, state)
     end
 
     # What a text run prints for the tool once it is done: its line, what it has to say and a blank line. Nothing

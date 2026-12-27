@@ -39,9 +39,9 @@ Here the change added an early return for `nil`, and no spec takes it:
 
 ```
 $ umarell coverage
-~~~~~~~ [Umarell] Running coverage
+==> Running coverage
 
-~~~~~~~ [Umarell] coverage: failed in 0.8s
+==> coverage: failed in 0.8s
 undercover: 👮‍♂️ some methods have no test coverage! Please add specs for methods listed below
 🚨 1) node `add` type: instance method,
       loc: lib/tally.rb:4:8, coverage: 50.0%
@@ -52,7 +52,7 @@ undercover: 👮‍♂️ some methods have no test coverage! Please add specs f
 8:   end hits: n/a
 Undercover finished in 0.0168s
 
-~~~~~~~ [Umarell] coverage: failed in 0.8s
+coverage  failed  0.8s
 ```
 
 When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
@@ -74,15 +74,15 @@ It takes the changed files under `lib`, and under `app` when the project has one
 
 ```
 $ umarell mutations
-~~~~~~~ [Umarell] Running mutations
+==> Running mutations
 
-~~~~~~~ [Umarell] mutations: advisory in 41.2s
+==> mutations: advisory in 41.2s
 Specs: spec/tally_spec.rb
 Spec selection: per mutant, from the recorded coverage run
 lib/tally.rb:5 revert 2-line hunk: SURVIVED
 Mutants: 1, survived: 1, unproven: 0, advisory
 
-~~~~~~~ [Umarell] mutations: advisory in 41.2s
+mutations  advisory  41.2s
 ```
 
 When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
