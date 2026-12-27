@@ -23,10 +23,11 @@ module Umarell
 
     alias_method :advisory?, :advisory
 
-    # What happened to this tool for the request, and how long it took
-    def run(request)
+    # What happened to this tool for the request, and how long it took. The block takes what its analysis says about
+    # its progress
+    def run(request, &)
       started = Clock.now
-      outcome(request).with(seconds: Clock.since(started))
+      outcome(request, &).with(seconds: Clock.since(started))
     end
 
     # The tool's one command on these paths. A leading dash would make a path an option
@@ -44,21 +45,21 @@ module Umarell
     private
 
     # Skipped with nothing to check, run, or unable to run
-    def outcome(request)
-      attempt(request)
+    def outcome(request, &)
+      attempt(request, &)
     rescue Git::Error, MissingBinary => error
       Outcome.public_send(request.strict? ? :failed : :skipped, self, error.message)
     end
 
-    def attempt(request)
+    def attempt(request, &)
       target = targets.call(request)
       reason = target.skip_reason
-      reason ? Outcome.skipped(self, reason) : analyze(request, target.paths)
+      reason ? Outcome.skipped(self, reason) : analyze(request, target.paths, &)
     end
 
-    def analyze(request, paths)
+    def analyze(request, paths, &)
       check_binaries
-      Outcome.run(self, analysis.call(self, request, paths))
+      Outcome.run(self, analysis.call(self, request, paths, &))
     rescue CommandFailed => error
       Outcome.run(self, [error.result])
     end

@@ -15,6 +15,8 @@ module Umarell
     class Silent
       def done(_name); end
 
+      def note(_name, _text); end
+
       def above
         yield
       end
@@ -26,6 +28,7 @@ module Umarell
 
     def initialize(names, output)
       @waiting = names.dup
+      @notes = {}
       @output = output
       @lock = Mutex.new
     end
@@ -33,6 +36,11 @@ module Umarell
     # A tool ended, in its own thread
     def done(name)
       above { @waiting.delete(name) }
+    end
+
+    # What a tool says about its progress, in its own thread, in place of what it said before
+    def note(name, text)
+      above { @notes[name] = text }
     end
 
     # Prints what the block prints where the line was, and draws the line again below it
@@ -47,7 +55,11 @@ module Umarell
     private
 
     def line
-      Banner.paint(fitted("waiting for #{@waiting.join(', ')}"))
+      Banner.paint(fitted("waiting for #{@waiting.map { |name| described(name) }.join(', ')}"))
+    end
+
+    def described(name)
+      [name, @notes[name]].compact.join(', ')
     end
 
     # Cut before the terminal's last column: a line that wraps cannot be erased

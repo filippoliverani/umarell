@@ -20,12 +20,32 @@ module Umarell
     end
   end
 
+  # How many of the mutants with specs to run have a verdict, told to a callable each time it changes. Workers count
+  # at the same time: under the lock, the counts it tells never go down
+  class MutantCount
+    def initialize(total, tried)
+      @total = total
+      @tried = tried
+      @done = 0
+      @lock = Mutex.new
+    end
+
+    def start
+      @tried.call(@done, @total)
+    end
+
+    def add
+      @lock.synchronize { @tried.call(@done += 1, @total) }
+    end
+  end
+
   # Runs the specs of each mutant in sandboxes, several at a time, and tells which mutants no spec noticed
   class MutationCheck
-    def initialize(mutants, coverage)
+    def initialize(mutants, coverage, tried: ->(_done, _total) {})
       @jobs = mutants.map { |mutant| MutationJob.new(mutant, coverage.specs_for(mutant)) }
       @killed = {}
       @failing = Set.new
+      @count = MutantCount.new(runnable.size, tried)
     end
 
     # Each mutant with its verdict: true when its specs failed, false when they passed, nil when it has none, and
@@ -45,6 +65,7 @@ module Umarell
     end
 
     def run_all(sandboxes, &)
+      @count.start
       jobs = baselines + runnable
       queue = Queue.new(jobs).close
       sandboxes.first(jobs.size).map { |sandbox| worker(queue, sandbox, &) }.each(&:join)
@@ -72,6 +93,7 @@ module Umarell
     def work(queue, sandbox, &)
       while (job = queue.pop)
         record(job, job.pass?(sandbox, &)) unless @failing.include?(job.selection)
+        @count.add unless job.mutant == Unmutated
       end
     end
 

@@ -44,6 +44,23 @@ describe Umarell::Progress do
     expect(terminal.string).to eq("\r\e[2Kwaiting for bundler-audit, brakeman, rubocop, er…")
   end
 
+  it 'adds what a tool says about its progress' do
+    progress = described_class.for(%w[mutations], terminal, {})
+
+    progress.note('mutations', '1 of 4 changes tried')
+    progress.note('mutations', '2 of 4 changes tried')
+
+    expect(terminal.string).to end_with("\r\e[2Kwaiting for mutations, 2 of 4 changes tried")
+  end
+
+  it 'takes a note without drawing in a pipe' do
+    pipe = StringIO.new
+
+    described_class.for(%w[mutations], pipe, {}).note('mutations', 'x')
+
+    expect(pipe.string).to eq('')
+  end
+
   it 'draws nothing into a pipe' do
     pipe = StringIO.new
     progress = described_class.for(%w[reek], pipe, {})

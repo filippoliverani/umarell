@@ -24,6 +24,10 @@ module Umarell
         @progress.done(name)
       end
 
+      def note(name, text)
+        @progress.note(name, text)
+      end
+
       def report(outcome)
         show(outcome.digest)
       end

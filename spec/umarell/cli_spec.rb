@@ -1317,6 +1317,17 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
       )
     end
 
+    it 'tells the reporter how many changes it has tried' do
+      progress = instance_double(Umarell::Progress, done: nil, note: nil)
+      allow(progress).to receive(:above).and_yield
+      allow(Umarell::Progress).to receive(:for).and_return(progress)
+
+      expect { run_cli(Umarell::Request.new, {}, tools) }.to output.to_stdout
+
+      expect(progress).to have_received(:note).with('mutations', '0 of 1 changes tried')
+      expect(progress).to have_received(:note).with('mutations', '1 of 1 changes tried')
+    end
+
     it 'passes when every mutant is killed' do
       expect { run_cli(Umarell::Request.new(verbose: true), { 'bundle' => noticing }, tools) }
         .to output(/hunk: killed\nMutants: 1, survived: 0, unproven: 0, advisory\n\n.*^mutations  passed/m).to_stdout

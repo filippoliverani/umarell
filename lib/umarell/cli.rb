@@ -148,11 +148,16 @@ module Umarell
     # Starts the tool and returns what waits for its outcome. With autofix the wait itself runs it, so the tools
     # run one after another: rubocop and erb_lint both rewrite files
     def start(tool)
-      run = -> { done(tool.run(request)) }
+      run = -> { done(outcome_of(tool)) }
       return run if request.autofix?
 
       # The wait raises what the tool raised, so the thread does not print it too
       Thread.new(&run).tap { |thread| thread.report_on_exception = false }.method(:value)
+    end
+
+    # Runs the tool, and hands the reporter what it says about its progress
+    def outcome_of(tool)
+      tool.run(request) { |text| reporter.note(tool.name, text) }
     end
 
     # Tells the reporter as soon as the tool ends, before the tools above it in the table have been reported

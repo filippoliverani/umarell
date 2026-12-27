@@ -5,6 +5,7 @@
 ### Added
 
 - On a terminal the last line of a text run names the tools umarell is still waiting for, such as `waiting for brakeman, smells`. It is redrawn as tools end and is gone when the run is done. A pipe, a file and a dumb terminal do not get it.
+- On a terminal, `umarell mutations` counts the changes it has tried on its waiting line, as in `waiting for mutations, 12 of 40 changes tried`.
 - An unknown tool name or option names the closest one: `unknown tool: rubocp (did you mean rubocop?)`.
 - The summary shows the seconds each tool took, as in `rubocop  failed  1.5s`, and the totals end with the seconds of the whole run.
 - In the JSON document each tool that ran has `seconds`, the time it took, as in `{"name":"rubocop","status":"failed","seconds":1.5}`. A skipped tool has none.

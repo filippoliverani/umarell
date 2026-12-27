@@ -26,25 +26,26 @@ module Umarell
 
     module_function
 
-    def analysis(_tool, request, paths)
+    def analysis(_tool, request, paths, &)
       specs = SpecMap.given_specs(paths)
       mutants = Mutants.new(paths - specs, base: Changes.new(request.base).merge_base)
-      [prove(mutants, specs, request.config.mutations)]
+      [prove(mutants, specs, request.config.mutations, &)]
     end
 
     # What the specs say about the mutants, or that they prove nothing
-    def prove(mutants, specs, settings)
+    def prove(mutants, specs, settings, &)
       coverage = SpecCoverage.load(specs:)
-      verdicts = check(mutants, coverage, settings)
+      verdicts = check(mutants, coverage, settings, &)
       return Result.failure(NOTHING_PROVEN) unless verdicts
 
       result(verdicts, header(specs, coverage), unchecked(mutants.deletions))
     end
 
-    # The verdicts on the mutants
+    # The verdicts on the mutants. The block takes how many have been tried, as a text
     def check(mutants, coverage, settings)
       command = [*settings.command, '--fail-fast', '--order', 'defined']
-      MutationCheck.new(mutants.to_a, coverage).call(Sandbox.all(settings)) do |specs, sandbox|
+      tried = ->(done, total) { yield "#{done} of #{total} changes tried" }
+      MutationCheck.new(mutants.to_a, coverage, tried:).call(Sandbox.all(settings)) do |specs, sandbox|
         sandbox.run(*command, *specs).success?
       end
     end

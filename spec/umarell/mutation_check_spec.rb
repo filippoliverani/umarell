@@ -34,6 +34,16 @@ describe Umarell::MutationCheck do
       expect(File.read('tmp/mutants/1/app/price.rb')).to eq(edited_price)
     end
 
+    it 'tells how many mutants it has tried' do
+      write_files('app/price.rb' => edited_price)
+      counts = []
+      tried = ->(done, total) { counts << [done, total] }
+
+      check('app/price.rb', tried:).call(sandboxes, &SpecRunner.for('app/price.rb', mutants_pass: true))
+
+      expect(counts).to eq([[0, 1], [1, 1]])
+    end
+
     it 'replaces each method body of a new file with nil, keeping receiver, parameters and setter names' do
       write_files('app/discount.rb' => <<~RUBY)
         class Discount
@@ -128,9 +138,9 @@ describe Umarell::MutationCheck do
       check(source).call(sandboxes, &runner).map { |mutant, killed| [mutant.to_s, killed] }
     end
 
-    def check(source)
+    def check(source, **)
       described_class.new(Umarell::Mutants.new([source], base: 'HEAD').to_a,
-                          Umarell::SpecCoverage::AllSpecs.new(['a_spec.rb']))
+                          Umarell::SpecCoverage::AllSpecs.new(['a_spec.rb']), **)
     end
   end
 
@@ -169,6 +179,16 @@ describe Umarell::MutationCheck do
 
       expect(verdicts).to eq([['app/price.rb:3 revert 1-line hunk', true],
                               ['app/price.rb:7 revert 1-line hunk', :unproven]])
+    end
+
+    it 'counts an unproven mutant as tried' do
+      record_spec_run(each_its_own_line)
+      runner = SpecRunner.new('app/price.rb') { |specs, _state| specs == ['spec/price_spec.rb'] }
+      counts = []
+
+      run_check(both, runner, tried: ->(done, total) { counts << [done, total] })
+
+      expect(counts).to eq([[0, 2], [1, 2], [2, 2]])
     end
 
     it 'runs the spec files of the process that executed the mutant lines most often first' do
@@ -349,9 +369,9 @@ describe Umarell::MutationCheck do
     end
 
     # The spec runs the check made, and its verdicts
-    def run_check(specs, runner = SpecRunner.new('app/price.rb') { true })
+    def run_check(specs, runner = SpecRunner.new('app/price.rb') { true }, **)
       mutants = Umarell::Mutants.new([runner.path], base: 'HEAD').to_a
-      results = described_class.new(mutants, Umarell::SpecCoverage.load(specs:)).call(sandboxes, &runner)
+      results = described_class.new(mutants, Umarell::SpecCoverage.load(specs:), **).call(sandboxes, &runner)
       [runner.calls, results.map { |mutant, killed| [mutant.to_s, killed] }]
     end
   end

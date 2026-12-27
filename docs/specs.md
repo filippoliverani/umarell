@@ -87,7 +87,7 @@ mutations  advisory  41.2s
 
 When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
 
-After `Running mutations`, umarell prints nothing until the check ends, and that can take minutes.
+The check can take minutes. On a terminal the last line counts the changes it has tried, as in `waiting for mutations, 12 of 40 changes tried`. In a pipe or a file umarell prints nothing between `Running mutations` and the end.
 
 * `0`: the check ran, survivors or not. They are advisory.
 * `1`: the specs fail before any mutation.
