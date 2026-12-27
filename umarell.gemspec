@@ -19,7 +19,7 @@ Gem::Specification.new do |s|
   s.executables = ['umarell']
   s.require_path = 'lib'
   s.extra_rdoc_files = ['LICENSE.txt', 'README.md']
-  s.homepage = 'https://github.com/filippoliverani/umarell'
+  s.homepage = 'https://umarell.filippoliverani.com'
   s.licenses = ['MIT']
   s.metadata = {
     'bug_tracker_uri' => 'https://github.com/filippoliverani/umarell/issues',

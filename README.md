@@ -6,6 +6,8 @@
 Umarell is an all in one Ruby static code analyzer.
 It gives you (*unwanted?*) advice on your code just like an [old Italian man watching a construction site](https://en.wikipedia.org/wiki/Umarell).
 
+Website: [umarell.filippoliverani.com](https://umarell.filippoliverani.com)
+
 ![Umarell](https://raw.githubusercontent.com/filippoliverani/umarell/main/assets/umarell.jpg?raw=true "Umarell")
 
 ## Why
