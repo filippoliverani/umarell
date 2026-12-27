@@ -1023,6 +1023,15 @@ describe Umarell::CLI do
       expect(status).to eq(0)
     end
 
+    it 'leaves out a comment between two edits when the git configuration joins their hunks' do
+      git('config', 'diff.interHunkContext', '5')
+      write_files('a.rb' => "a = 1\n# :nocov:\nb = 1\n")
+      commit_all
+      write_files('a.rb' => "a = 2\n# :nocov:\nb = 2\n")
+
+      expect { run_cli(request.with(files: ['a.rb'])) }.to output(/^escapes +passed/).to_stdout
+    end
+
     it 'lists every comment that silences a tool in a new file' do
       commit_all
       write_files('new.txt' => <<~TEXT)
@@ -1062,6 +1071,16 @@ describe Umarell::CLI do
         [{ 'tool' => 'escapes', 'file' => '.rubocop_todo.yml', 'line' => 4, 'rule' => 'rubocop',
            'message' => 'lines added to the ignore file: 2' }]
       )
+    end
+
+    it 'lists the lines a change adds to an ignore file whose diff .gitattributes turns off' do
+      write_files('.gitattributes' => ".rubocop_todo.yml -diff\n",
+                  '.rubocop_todo.yml' => "A:\n  Exclude:\n    - a.rb\n")
+      commit_all
+      File.write('.rubocop_todo.yml', "    - b.rb\n", mode: 'a')
+
+      expect(offenses_of(request.with(files: ['.rubocop_todo.yml'])))
+        .to match([a_hash_including('line' => 4, 'rule' => 'rubocop')])
     end
 
     it 'leaves out an ignore file that only lost lines' do

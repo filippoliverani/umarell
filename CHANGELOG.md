@@ -25,6 +25,7 @@
 - `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.
+- `umarell mutations` undoes each edit on its own when git's `diff.interHunkContext` is set. It undid edits close to each other as one. It also undoes the edits in a file that `.gitattributes` marks `-diff`, where it found none.
 - ctrl-c stops a run with `umarell: interrupted` and exit status 130. It printed a Ruby backtrace.
 - A mistyped option is reported on one line. The suggestion was on a second line, before the pointer to the help.
 

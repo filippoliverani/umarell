@@ -30,7 +30,7 @@ module Umarell
 
   # What a change did inside one file since a commit
   class LineChanges
-    DIFF = %w[diff -U0 --no-color --no-ext-diff].freeze
+    DIFF = %w[diff -U0 --inter-hunk-context=0 --text --no-color --no-ext-diff].freeze
 
     def initialize(base)
       @base = base
