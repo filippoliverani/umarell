@@ -8,16 +8,17 @@ require_relative 'command'
 require_relative 'git'
 require_relative 'parsers'
 require_relative 'qlty'
+require_relative 'reek_defaults'
 
 module Umarell
   # The Qlty and reek smells some files have in the working tree and lack at the base commit
   class SmellDelta
-    REEK = %w[--format json --failure-exit-code 0 --force-exclusion --].freeze
-    # Runs Qlty on the files, and reek on the Ruby ones, inside a folder
-    RUNNER = lambda do |paths, chdir:|
+    REEK = %w[--format json --failure-exit-code 0 --force-exclusion].freeze
+    RUN = lambda do |reek_config, paths, chdir:|
       ruby = paths.grep(/\.rb\z/)
       smells = Parsers.qlty_smells(Qlty.run('smells', '--', *paths, chdir:))
-      smells += Parsers.reek_smells(Command.new('reek', [*REEK, *ruby], chdir:).run.checked.stdout) if ruby.any?
+      reek = Command.new('reek', [*REEK, *reek_config, '--', *ruby], chdir:)
+      smells += Parsers.reek_smells(reek.run.checked.stdout) if ruby.any?
       smells
     end
     # Copies today's configuration into a tree, so that a change to it does not make every smell new
@@ -28,8 +29,13 @@ module Umarell
 
     def self.analysis(_tool, request, paths)
       changes = Changes.new(request.base)
-      offenses = new(paths, base: changes.merge_base).call.map(&:offense)
+      delta = new(paths, base: changes.merge_base, runner: runner(ReekDefaults.options(request)))
+      offenses = delta.call.map(&:offense)
       [Result.new(status: 0, stdout: report(offenses, changes.base_ref), offenses:)]
+    end
+
+    def self.runner(reek_config)
+      ->(paths, chdir:) { RUN.call(reek_config, paths, chdir:) }
     end
 
     def self.report(offenses, base_ref)
@@ -40,7 +46,7 @@ module Umarell
     end
     private_class_method :report
 
-    def initialize(paths, base:, runner: RUNNER)
+    def initialize(paths, base:, runner:)
       @paths = paths
       @base = base
       @runner = runner

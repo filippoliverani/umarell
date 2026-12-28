@@ -1,0 +1,20 @@
+# What umarell gives reek on a Rails application that has no .reek.yml
+detectors:
+  IrresponsibleModule:
+    enabled: false
+  DuplicateMethodCall:
+    enabled: false
+  UtilityFunction:
+    enabled: false
+  NilCheck:
+    enabled: false
+  MissingSafeMethod:
+    enabled: false
+directories:
+  # Not "app/controllers": reek anchors a key without a star at the start of the path, and misses ./app/controllers
+  "**app/controllers**":
+    InstanceVariableAssumption:
+      enabled: false
+exclude_paths:
+  - config
+  - db

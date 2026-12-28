@@ -23,7 +23,7 @@ module Umarell
   end
 
   # The settings a project commits in .umarell.yml, checked once here
-  Config = Data.define(:limits, :mutations, :failing) do
+  Config = Data.define(:limits, :mutations, :failing, :coverage_report) do
     def self.load(project)
       path = File.join(project, self::FILE)
       File.exist?(path) ? parse(YAML.safe_load_file(path) || {}) : new
@@ -37,7 +37,8 @@ module Umarell
 
       new(limits: document.fetch('qlty', {}).fetch('limits', {}).transform_keys(&:to_sym),
           mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)),
-          failing: tools_with(document, 'advisory', false))
+          failing: tools_with(document, 'advisory', false),
+          **document.fetch('coverage', {}).transform_keys('report' => :coverage_report))
     end
 
     def self.tools_with(document, key, value)
@@ -48,7 +49,7 @@ module Umarell
       abort "umarell: #{self::FILE}: #{problem}"
     end
 
-    def initialize(limits: {}, mutations: MutationSettings.new, failing: [])
+    def initialize(limits: {}, mutations: MutationSettings.new, failing: [], coverage_report: 'coverage/coverage.json')
       super
     end
 
@@ -105,6 +106,9 @@ module Umarell
         ) }
       ),
       'cassettes' => Section.new(keys: { 'advisory' => Setting.flag }),
+      'coverage' => Section.new(
+        keys: { 'report' => Setting.new('a path', ->(value) { value.is_a?(String) && !value.strip.empty? }) }
+      ),
       'mutations' => Section.new(
         keys: {
           'command' => Config::COMMAND,

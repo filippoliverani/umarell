@@ -49,6 +49,13 @@ describe 'umarell executable' do
       expect(rubocop_offenses).to include(['test/tally_test.rb', 'Minitest/AssertNil'])
     end
 
+    it 'does not ask a Rails application for class comments' do
+      write_files('app/models/post.rb' => "class Post\n  def run\n    go\n  rescue => e\n    puts e\n  end\nend\n")
+
+      expect(rubocop_offenses).to include(['app/models/post.rb', 'Naming/RescuedExceptionsVariableName'])
+      expect(rubocop_offenses.map(&:last)).not_to include('Style/Documentation')
+    end
+
     it 'respects a config named in a .rubocop options file' do
       File.write('a.rb', code)
       File.write('mine.yml', "AllCops:\n  DisabledByDefault: true\nStyle/RescueStandardError:\n  Enabled: true\n")
@@ -72,12 +79,38 @@ describe 'umarell executable' do
       expect(output.force_encoding(Encoding::UTF_8)).to include('é.rb:3:1: C: [Correctable] Style/RescueStandardError')
     end
 
-    # The file and rule of each RuboCop offense in a JSON run
+    it 'gives reek a Rails configuration when the project has none' do
+      FileUtils.mkdir_p('vendor/bundle')
+      write_files('app/controllers/posts_controller.rb' => <<~RUBY)
+        class PostsController
+          def show
+            @post
+          end
+
+          def label(short)
+            short ? 'a' : 'b'
+          end
+        end
+      RUBY
+      write_files('db/migrate/1_create_posts.rb' => <<~RUBY)
+        class CreatePosts
+          def change(short)
+            short ? 'a' : 'b'
+          end
+        end
+      RUBY
+
+      expect(offenses('--only', 'reek')).to eq([['./app/controllers/posts_controller.rb', 'ControlParameter']])
+    end
+
     def rubocop_offenses(extra = {})
-      stdout, = Open3.capture3(environment.merge(extra), RbConfig.ruby, executable, '-m', '--only', 'rubocop',
-                               '--format', 'json')
+      offenses('-m', '--only', 'rubocop', extra:)
+    end
+
+    def offenses(*options, extra: {})
+      stdout, = Open3.capture3(environment.merge(extra), RbConfig.ruby, executable, *options, '--format', 'json')
       JSON.parse(stdout.force_encoding(Encoding::UTF_8)).fetch('offenses')
-          .select { |offense| offense['tool'] == 'rubocop' }.map { |offense| offense.values_at('file', 'rule') }
+          .map { |offense| offense.values_at('file', 'rule') }
     end
   end
 

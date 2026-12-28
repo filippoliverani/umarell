@@ -3,6 +3,7 @@
 require_relative 'arguments'
 require_relative 'brakeman_defaults'
 require_relative 'brakeman_scan'
+require_relative 'bundler_audit_config'
 require_relative 'cassettes'
 require_relative 'command'
 require_relative 'coverage'
@@ -11,6 +12,7 @@ require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
 require_relative 'quality_limits'
+require_relative 'reek_defaults'
 require_relative 'reporters/compact'
 require_relative 'reporters/github'
 require_relative 'reporters/json'
@@ -32,8 +34,9 @@ module Umarell
   QLTY = { 'qlty' => 'https://github.com/qltysh/qlty#installation' }.freeze
 
   TOOLS = [
-    Tool.new(name: 'bundler-audit', options: %w[check --update], targets: Targets.method(:locked_project),
-             json_options: %w[--quiet --format json], parser: Parsers.method(:bundler_audit)),
+    Tool.new(name: 'bundler-audit', options: %w[check --update], config_options: BundlerAuditConfig.method(:options),
+             targets: Targets.method(:locked_project), json_options: %w[--quiet --format json],
+             parser: Parsers.method(:bundler_audit)),
     # -o wins over :output_files: in config/brakeman.yml, which leaves nothing on stdout to read
     Tool.new(name: 'brakeman', options: %w[-q --no-pager --no-summary -o /dev/stdout],
              config_options: BrakemanDefaults.method(:options), targets: Targets.method(:rails_app),
@@ -44,8 +47,8 @@ module Umarell
     Tool.new(name: 'erb_lint', options: ['--allow-no-files'], autofix_options: ['-a'],
              targets: Targets.files('*.html{+*,}.erb'), json_options: %w[--format json],
              parser: Parsers.method(:erb_lint)),
-    Tool.new(name: 'reek', options: ['--force-exclusion'], json_options: %w[--format json],
-             parser: Parsers.method(:reek)),
+    Tool.new(name: 'reek', options: ['--force-exclusion'], config_options: ReekDefaults.method(:options),
+             json_options: %w[--format json], parser: Parsers.method(:reek)),
     Tool.new(name: 'trufflehog',
              requires: { 'trufflehog' => 'https://github.com/trufflesecurity/trufflehog#floppy_disk-installation' },
              options: %w[filesystem --fail --fail-on-scan-errors --results=verified,unknown --no-update --json],
@@ -62,7 +65,7 @@ module Umarell
              command_options: IN_PROJECT, targets: Targets.method(:workflows),
              json_options: ['-format', '{{json .}}'], parser: Parsers.method(:actionlint)),
     Tool.new(name: 'zizmor', requires: { 'zizmor' => 'https://docs.zizmor.sh/installation/' },
-             options: ['--offline'], command_options: IN_PROJECT, targets: Targets.method(:workflows),
+             options: ['--offline'], command_options: IN_PROJECT, targets: Targets.method(:github_automation),
              json_options: %w[--format json], parser: Parsers.method(:zizmor)),
     Tool.new(name: 'smells', requires: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),

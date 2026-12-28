@@ -89,15 +89,15 @@ C
 
 Offenses:
 
-app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of shuffle.first.
-    "#{@author.nil? ? 'Anonymous' : @author}, #{@tags.shuffle.first}"
-                                                      ^^^^^^^^^^^^^
+app/models/post.rb:11:52: C: [Correctable] Style/Sample: Use sample instead of shuffle.first.
+    "#{anonymous ? 'Anonymous' : @author}, #{@tags.shuffle.first}"
+                                                   ^^^^^^^^^^^^^
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
 ==> reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
-  [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
+  [11]:ControlParameter: Post#byline is controlled by argument 'anonymous' [https://github.com/troessner/reek/blob/v6.6.0/docs/Control-Parameter.md]
 
 bundler-audit  skipped  Gemfile.lock is not among the selected files
 brakeman       passed   0.4s
@@ -143,7 +143,7 @@ A `compact` line reads `file:line: (rule) message`, under the line of its tool. 
 app/models/post.rb:11: (Style/Sample) Use `sample` instead of `shuffle.first`.
 
 ==> reek: failed in 1.0s
-app/models/post.rb:11: (NilCheck) Post#byline performs a nil-check
+app/models/post.rb:11: (ControlParameter) Post#byline is controlled by argument 'anonymous'
 ```
 
 The opening line and the summary are those of a text run. `-q` and `--verbose` change nothing in this format.
@@ -219,7 +219,7 @@ Umarell reports these tools in this order, first the gems that come with it, the
 
 | Tool | Looks for | Configuration file |
 | --- | --- | --- |
-| [bundler-audit](https://github.com/rubysec/bundler-audit) | vulnerable gems | `.bundler-audit.yml` |
+| [bundler-audit](https://github.com/rubysec/bundler-audit) | vulnerable gems | `.bundler-audit.yml`, or `config/bundler-audit.yml` when that is the only one |
 | [brakeman](https://github.com/presidentbeef/brakeman) | security holes in Rails applications | `config/brakeman.yml` and `config/brakeman.ignore` |
 | [rubocop](https://github.com/rubocop/rubocop) | style offenses in Ruby | `.rubocop.yml` |
 | [erb-lint](https://github.com/Shopify/erb-lint), run as `erb_lint` | style offenses in ERB | `.erb_lint.yml` |
@@ -237,7 +237,7 @@ You install these yourself, and umarell runs each one whose binary it finds.
 | [shellcheck](https://github.com/koalaman/shellcheck) | mistakes in files with an `sh` or `bash` shebang | `.shellcheckrc` | [shellcheck](https://github.com/koalaman/shellcheck#installing) |
 | [hadolint](https://github.com/hadolint/hadolint) | mistakes in the `Dockerfile*` files at the root of the project, `.dockerignore` ones left out | `.hadolint.yaml` | [hadolint](https://github.com/hadolint/hadolint#install) |
 | [actionlint](https://github.com/rhysd/actionlint) | mistakes in GitHub workflows | `.github/actionlint.yaml` | [actionlint](https://github.com/rhysd/actionlint/blob/main/docs/install.md) |
-| [zizmor](https://github.com/zizmorcore/zizmor) | security holes in GitHub workflows, offline | `.github/zizmor.yml` | [zizmor](https://docs.zizmor.sh/installation/) |
+| [zizmor](https://github.com/zizmorcore/zizmor) | security holes in GitHub workflows, `.github/dependabot.yml` and the composite actions under `.github/actions`, offline | `.github/zizmor.yml` | [zizmor](https://docs.zizmor.sh/installation/) |
 | [smells](https://github.com/qltysh/qlty), run with `qlty` and `reek`, advisory | smells the selected files have now and lacked at the base | `.qlty/qlty.toml` and `.reek.yml` | [qlty](https://github.com/qltysh/qlty#installation) |
 | [qlty](https://github.com/qltysh/qlty) | smells, debt and complexity above the project's limits | `.qlty/qlty.toml`, and the limits in [`.umarell.yml`](docs/configuration.md#umarellyml) | [qlty](https://github.com/qltysh/qlty#installation) |
 
@@ -263,7 +263,7 @@ Each needs some setup in the project first, which [Checking the specs](docs/spec
 
 ## Configuration
 
-Each tool reads its own file, named in the [tables above](#tools-included). When RuboCop finds none, umarell gives it one. An optional `.umarell.yml` holds the `qlty` limits and the settings of `umarell mutations`. [Configuration](docs/configuration.md) has the details.
+Each tool reads its own file, named in the [tables above](#tools-included). When RuboCop finds none, umarell gives it one. An optional `.umarell.yml` holds the `qlty` limits, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) has the details.
 
 ## CI
 

@@ -15,7 +15,7 @@ describe Umarell::CLI do
     Dir.mktmpdir do |dir|
       saved = ENV.to_h
       ENV.update('HOME' => dir, 'XDG_CONFIG_HOME' => dir)
-      FileUtils.touch(File.join(dir, '.rubocop.yml'))
+      FileUtils.touch([File.join(dir, '.rubocop.yml'), File.join(dir, '.reek.yml')])
       Dir.chdir(dir) { example.run }
     ensure
       ENV.replace(saved)
@@ -992,14 +992,42 @@ describe Umarell::CLI do
   end
 
   context 'with GitHub workflows' do
-    it 'runs actionlint and zizmor on the workflow files' do
-      write_files('.github/workflows/ci.yml' => '', '.github/workflows/release.yaml' => '', '.github/a.yml' => '')
+    it 'runs actionlint on the workflows, and zizmor on the dependabot file and the composite actions too' do
+      write_files('.github/workflows/ci.yml' => '', '.github/workflows/release.yaml' => '', '.github/a.yml' => '',
+                  '.github/dependabot.yml' => '', '.github/actions/setup/action.yml' => '')
       files = %w[.github/workflows/ci.yml .github/workflows/release.yaml]
 
       run_cli(Umarell::Request.new)
 
       expect(Umarell::Command).to have_received(:new).with('actionlint', files, chdir: './')
+      expect(Umarell::Command).to have_received(:new).with(
+        'zizmor', ['--offline', '.github/actions/setup/action.yml', '.github/dependabot.yml', *files], chdir: './'
+      )
+    end
+
+    it 'runs zizmor on a project with only a dependabot file' do
+      write_files('.github/dependabot.yml' => '')
+
+      expect { run_cli(Umarell::Request.new) }
+        .to output(/^actionlint +skipped  no supported files$/).to_stdout
+      expect(Umarell::Command).to have_received(:new)
+        .with('zizmor', %w[--offline .github/dependabot.yml], chdir: './')
+    end
+
+    it 'gives zizmor the selected files it audits' do
+      files = %w[.github/dependabot.yml .github/actions/action.yml .github/actions/setup/action.yml]
+
+      run_cli(Umarell::Request.new(files: [*files, 'config/action.yml'], selection: :modified))
+
       expect(Umarell::Command).to have_received(:new).with('zizmor', ['--offline', *files], chdir: './')
+    end
+
+    it 'leaves out a selected file in a subfolder of the workflows, as on the whole project' do
+      files = %w[.github/workflows/ci.yml .github/workflows/old/ci.yml]
+
+      run_cli(Umarell::Request.new(files:, selection: :modified))
+
+      expect(Umarell::Command).to have_received(:new).with('actionlint', %w[.github/workflows/ci.yml], chdir: './')
     end
 
     it 'skips them when the project has no workflow' do
@@ -1033,6 +1061,12 @@ describe Umarell::CLI do
       write_files('.umarell.yml' => "mutations:\n  link: [vendor/../../gems]\n")
 
       expect { Umarell::Request.for('./') }.to abort_with(/link is not a list of paths inside the project/)
+    end
+
+    it 'aborts on a coverage report that is not a path' do
+      write_files('.umarell.yml' => "coverage:\n  report: [a]\n")
+
+      expect { Umarell::Request.for('./') }.to abort_with(/report is not a path/)
     end
 
     it 'aborts on a file it cannot read' do
@@ -1171,6 +1205,17 @@ describe Umarell::CLI do
       expect { status = run_cli(request, 'qlty' => success.with(status: 99, stderr: "Failed to get entries\n")) }
         .to output(/Failed to get entries\n.*^smells +failed/m).to_stdout
       expect(status).to eq(1)
+    end
+
+    it "runs both reek passes of smells with umarell's config" do
+      FileUtils.rm('.reek.yml')
+      FileUtils.mkdir_p('app')
+      edit_a_committed_file
+
+      run_cli(request, results)
+
+      expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: '.')
+      expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: include('umarell-base'))
     end
 
     def edit_a_committed_file
@@ -1392,6 +1437,17 @@ describe Umarell::CLI do
       )
     end
 
+    it 'reports lines added to config/bundler-audit.yml' do
+      write_files('config/bundler-audit.yml' => "ignore:\n  - CVE-2020-0001\n")
+      commit_all
+      File.write('config/bundler-audit.yml', "  - CVE-2020-0002\n", mode: 'a')
+
+      expect(offenses_of(request.with(files: ['config/bundler-audit.yml']))).to eq(
+        [{ 'tool' => 'escapes', 'file' => 'config/bundler-audit.yml', 'line' => 3, 'rule' => 'bundler-audit',
+           'message' => 'lines added to the ignore file: 1' }]
+      )
+    end
+
     it 'lists the lines a change adds to an ignore file whose diff .gitattributes turns off' do
       write_files('.gitattributes' => ".rubocop_todo.yml -diff\n",
                   '.rubocop_todo.yml' => "A:\n  Exclude:\n    - a.rb\n")
@@ -1566,6 +1622,16 @@ describe Umarell::CLI do
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).not_to have_received(:new)
+    end
+
+    it 'reads the report .umarell.yml names' do
+      write_files('.umarell.yml' => "coverage:\n  report: tmp/coverage.json\n", 'tmp/coverage.json' => '{}')
+      FileUtils.rm('coverage/coverage.json')
+
+      expect { run_cli(Umarell::Request.for('./'), {}, tools) }.to output(/^coverage +passed/).to_stdout
+      expect(Umarell::Command).to have_received(:new).with(
+        'undercover', ['--compare', `git rev-parse main`.chomp, '--simplecov', 'tmp/coverage.json', '--no-hint']
+      )
     end
 
     it 'passes on a report older than a changed file that is not a source' do
@@ -1806,6 +1872,31 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
       expect(Umarell::Command).to have_received(:new)
         .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 ./])
+    end
+
+    it 'points bundler-audit at the config Rails generates' do
+      write_files('config/bundler-audit.yml' => "ignore:\n")
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('bundler-audit', %w[check --update --config config/bundler-audit.yml ./])
+    end
+
+    it "keeps bundler-audit's own file when the project has both" do
+      write_files('config/bundler-audit.yml' => "ignore:\n", '.bundler-audit.yml' => "ignore:\n")
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
+    it 'leaves reek on its defaults outside Rails' do
+      FileUtils.rm('.reek.yml')
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with('reek', %w[--force-exclusion ./])
     end
 
     it "runs rubocop with umarell's config when the project has none" do

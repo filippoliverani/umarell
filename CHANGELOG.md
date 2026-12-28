@@ -9,11 +9,21 @@
 - With `-m`, `--changed`, a file or several targets, brakeman also lists the warnings in other files that the base does not have, and fails on them: what a selected file causes elsewhere, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. It scans the base only when the application has a warning outside the selected files, with the ignore file and the `config/brakeman.yml` the base has. The base is the one `smells` uses, with `-m` too. A run that passed can fail now. Without a base the warnings in other files are not compared and a line on standard error counts them, and with `--strict` brakeman fails.
 - `-m` and `--changed` run the tools when the change only deletes files. Brakeman reports what the deletion causes in a Rails application, `qlty` checks the limits the project has, and the other tools are skipped, each with its reason. Such a change printed `no modified files` or `no changed files` and ran no tool, so a run that passed can fail now. In the JSON document `tools` then lists every tool where it was empty. With no file modified and none deleted, the line and the empty document are as before.
 - Brakeman takes its confidence level from `:min_confidence:` in `config/brakeman.yml` when the file sets it. Umarell passed `-w2` over it. A project that sets 2 there gets the weak warnings too, so a run that passed can fail now. Without the setting nothing changes.
+- zizmor also audits `.github/dependabot.yml` and the composite actions under `.github/actions`. It read only the workflows, so a run that passed can fail now. A project with a dependabot file and no workflow is no longer skipped.
 
 ### Added
 
 - `require 'umarell/minitest'` in a test helper records which tests ran which lines, as `umarell/rspec` does for specs.
 - `cassettes.advisory: false` in `.umarell.yml` makes a `cassettes` finding fail the run, in every format and for every selection of files. Without it `cassettes` is advisory, as before.
+- `coverage.report` in `.umarell.yml` names the SimpleCov report `umarell coverage` reads, for a project that changed `SimpleCov.coverage_dir`. Default: `coverage/coverage.json`.
+
+### Changed
+
+- On a Rails application with no `.reek.yml`, reek and `smells` use umarell's own configuration. It turns off IrresponsibleModule, DuplicateMethodCall, UtilityFunction, NilCheck and MissingSafeMethod, turns off InstanceVariableAssumption in controllers, and leaves out `db` and `config`. A project with a `.reek.yml` is not affected. [Configuration](docs/configuration.md#reek) has the details.
+- bundler-audit reads `config/bundler-audit.yml`, the file Rails generates, when the project has no `.bundler-audit.yml`. It ignored that file, so an advisory listed there failed the run.
+- `escapes` reports lines added to `config/bundler-audit.yml`.
+- Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
+- With `-m`, `--changed`, a file or several targets, actionlint and zizmor leave out a file in a subfolder of `.github/workflows`, as a whole-project run does. GitHub does not run those.
 
 ## [4.0.0] - 2026-12-28
 

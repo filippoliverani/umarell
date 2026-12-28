@@ -42,7 +42,8 @@ module Umarell
   class Escapes
     # The files that only list what a tool leaves out, each with its tool
     IGNORE_FILES = {
-      '.rubocop_todo.yml' => 'rubocop', 'config/brakeman.ignore' => 'brakeman', '.bundler-audit.yml' => 'bundler-audit'
+      '.rubocop_todo.yml' => 'rubocop', 'config/brakeman.ignore' => 'brakeman',
+      '.bundler-audit.yml' => 'bundler-audit', 'config/bundler-audit.yml' => 'bundler-audit'
     }.freeze
     # The lines of an ignore file that silence nothing: blank lines, comments, brackets and Brakeman's version
     IDLE = /\A(?:#.*|"brakeman_version":.*|[\[\]{},]*)\z/

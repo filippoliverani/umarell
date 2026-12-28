@@ -1,6 +1,6 @@
 # Configuration
 
-Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes for RuboCop, erb_lint and Brakeman.
+Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes for bundler-audit, RuboCop, reek, erb_lint and Brakeman.
 
 ## .umarell.yml
 
@@ -14,6 +14,8 @@ qlty:
     complexity_per_1000_lines: 117.0
 cassettes:
   advisory: false
+coverage:
+  report: tmp/coverage/coverage.json
 mutations:
   command: bin/rspec
   workers: 8
@@ -25,6 +27,7 @@ mutations:
 
 * `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
 * `cassettes.advisory`: `false` makes a `cassettes` finding fail the run. Default: `true`, which lists the findings and leaves the exit status alone.
+* `coverage.report`: the file `umarell coverage` reads, the one undercover's SimpleCov formatter writes. Default: `coverage/coverage.json`. Set it when the project changes `SimpleCov.coverage_dir`. A relative path starts at the project's root directory. A `--simplecov` in a `.undercover` file does not change it.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
 * `mutations.workers`: how many sandboxes run at the same time. Default: 1.
 * `mutations.copy`: files git ignores that the specs need, copied into each sandbox. Default: none.
@@ -45,15 +48,34 @@ An unknown key or a value of the wrong kind stops the run with a message:
 umarell: .umarell.yml: unknown key x
 ```
 
+## bundler-audit
+
+Bundler-audit looks for `.bundler-audit.yml` alone. Rails generates `config/bundler-audit.yml`, and its `bin/bundler-audit` names that file. When the project has it and no `.bundler-audit.yml`, umarell passes `--config config/bundler-audit.yml`.
+
 ## RuboCop
 
-When RuboCop finds no configuration in the project or in your home folder, umarell gives it [its own](../config/ruby/rubocop/config.yml). It loads rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-minitest, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder. It enables new cops and wants a rescued exception to be named `error`.
+When RuboCop finds no configuration in the project or in your home folder, umarell gives it [its own](../config/ruby/rubocop/config.yml). It loads rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-minitest, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder. It enables new cops and wants a rescued exception to be named `error`. On a project with an `app` folder it also turns `Style/Documentation` off.
 
 The cops of rubocop-minitest look at the files in a `test` folder and at files named `*_test.rb`. To leave them out, give the project a `.rubocop.yml`: umarell's configuration then steps aside.
 
 A `.rubocop.yml` in a subfolder still applies to that subfolder, and a `--config` in a `.rubocop` options file still wins.
 
 When the project has its own configuration, name the plugins you want under `plugins:`. Umarell installs all eight.
+
+## reek
+
+When the project has an `app` folder and reek finds no `.reek.yml` in the current directory, above it or in your home folder, umarell gives it [its own](../config/rails/reek.yml). It turns off the detectors that report how Rails code is usually written:
+
+* `IrresponsibleModule`: controllers and models rarely carry a class comment.
+* `DuplicateMethodCall`: `params[:id]` twice in an action is not a smell.
+* `UtilityFunction`: helpers and jobs hold methods that use no instance state.
+* `NilCheck`: a column can be null.
+* `MissingSafeMethod`: a method such as `publish!` often has no `publish` beside it.
+* `InstanceVariableAssumption`, in `app/controllers` only: a `before_action` sets the variable.
+
+The file also leaves out `db` and `config`, but only when you run umarell from the project's root directory. `smells` uses the same file.
+
+A project without an `app` folder keeps reek's defaults.
 
 ## erb_lint
 

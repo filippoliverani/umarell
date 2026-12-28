@@ -70,15 +70,15 @@ C
 
 Offenses:
 
-app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of shuffle.first.
-    "#{@author.nil? ? 'Anonymous' : @author}, #{@tags.shuffle.first}"
-                                                      ^^^^^^^^^^^^^
+app/models/post.rb:11:52: C: [Correctable] Style/Sample: Use sample instead of shuffle.first.
+    "#{anonymous ? 'Anonymous' : @author}, #{@tags.shuffle.first}"
+                                                   ^^^^^^^^^^^^^
 
 1 file inspected, 1 offense detected, 1 offense autocorrectable
 
 ==> reek: failed in 1.0s
 app/models/post.rb -- 1 warning:
-  [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
+  [11]:ControlParameter: Post#byline is controlled by argument 'anonymous' [https://github.com/troessner/reek/blob/v6.6.0/docs/Control-Parameter.md]
 
 bundler-audit  skipped  Gemfile.lock is not among the selected files
 brakeman       passed   0.4s

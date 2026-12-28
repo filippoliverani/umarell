@@ -7,7 +7,7 @@
 ::error file=app/models/post.rb,line=11,title=Style/Sample::Use `sample` instead of `shuffle.first`.
 
 ==> reek: failed in 1.0s
-::error file=app/models/post.rb,line=11,title=NilCheck::Post#byline performs a nil-check
+::error file=app/models/post.rb,line=11,title=ControlParameter::Post#byline is controlled by argument 'anonymous'
 ```
 
 * The findings of a failed tool are errors, and those of an advisory tool are warnings. The exit status is the one of a text run.

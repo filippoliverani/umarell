@@ -23,7 +23,7 @@
   ],
   "offenses": [
     { "tool": "rubocop", "file": "app/models/post.rb", "line": 11, "rule": "Style/Sample", "message": "Use `sample` instead of `shuffle.first`." },
-    { "tool": "reek", "file": "app/models/post.rb", "line": 11, "rule": "NilCheck", "message": "Post#byline performs a nil-check" }
+    { "tool": "reek", "file": "app/models/post.rb", "line": 11, "rule": "ControlParameter", "message": "Post#byline is controlled by argument 'anonymous'" }
   ]
 }
 ```

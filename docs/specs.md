@@ -62,9 +62,11 @@ coverage  failed  0.8s
 ```
 
 * `0`: every changed line that can run was run, or nothing changed.
-* `1`: a changed line was not run, there is no `coverage/coverage.json`, or the report is older than a changed Ruby file.
+* `1`: a changed line was not run, the report is missing, or the report is older than a changed Ruby file.
 
 By default undercover leaves out the files under `test`, `spec`, `db`, `config` and `vendor`.
+
+The report is `coverage/coverage.json`, or the file [`coverage.report`](configuration.md#umarellyml) names in `.umarell.yml`.
 
 A report older than the sources proves nothing. When a changed `*.rb`, `*.rake` or `*.ru` file, or a `Rakefile`, was modified after the report was written, umarell fails before undercover runs and names the file: `umarell: coverage/coverage.json is older than lib/tally.rb: run the specs again`. With paths it looks only at those files. It compares modification times, so in CI run the specs and the check in the same job: a checkout writes every file anew, and a report restored from another job is older than all of them.
 
@@ -159,4 +161,4 @@ require 'umarell/rspec'
 
 With minitest the line is `require 'umarell/minitest'`, after `SimpleCov.start` and after `require 'minitest/autorun'` or `rails/test_help`. With Rails' `parallelize` the record is not used, and umarell runs every selected test for every mutant.
 
-It records what each spec process ran, so it narrows the choice when the specs run in several processes. Umarell uses the record only when that run passed and no file has changed since. Otherwise it runs every selected spec for every mutant, and says so.
+It records what each spec process ran, so it narrows the choice when the specs run in several processes. Umarell reads the record from the `coverage` folder, whatever `coverage.report` says, and uses it only when that run passed and no file has changed since. Otherwise it runs every selected spec for every mutant, and says so.

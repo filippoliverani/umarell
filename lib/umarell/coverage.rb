@@ -7,8 +7,6 @@ require_relative 'staging'
 module Umarell
   # Checks the project's SimpleCov report for changed lines no spec ran
   module Coverage
-    REPORT = 'coverage/coverage.json'
-    NO_REPORT = "no #{REPORT}: run the specs with SimpleCov and undercover's formatter first".freeze
     # An edit to one of these after the specs ran makes the report stale, also in the folders undercover leaves out,
     # such as spec and config: it can change what the specs run
     SOURCES = %w[*.rb *.rake *.ru Rakefile].freeze
@@ -26,15 +24,15 @@ module Umarell
 
     # Why the report proves nothing about the change; nil when it can
     def report_problem(request)
-      return NO_REPORT unless File.file?(REPORT)
+      report = request.config.coverage_report
+      return "no #{report}: run the specs with SimpleCov and undercover's formatter first" unless File.file?(report)
 
-      newer, *others = newer_sources(request)
-      "#{REPORT} is older than #{newer}#{" and #{others.size} more" if others.any?}: run the specs again" if newer
+      newer, *others = newer_sources(request, File.mtime(report))
+      "#{report} is older than #{newer}#{" and #{others.size} more" if others.any?}: run the specs again" if newer
     end
 
     # The changed sources edited after the report was written
-    def newer_sources(request)
-      written = File.mtime(REPORT)
+    def newer_sources(request, written)
       changed(request).select { |path| source?(path) && File.mtime(path) > written }
     end
 
@@ -56,7 +54,7 @@ module Umarell
 
     def arguments(request)
       files = request.files
-      ['--compare', Changes.new(request.base).merge_base, '--simplecov', REPORT, '--no-hint',
+      ['--compare', Changes.new(request.base).merge_base, '--simplecov', request.config.coverage_report, '--no-hint',
        *(['--include-files', files.join(',')] if files.any?), *(%w[--format json] if request.parsed?)]
     end
   end

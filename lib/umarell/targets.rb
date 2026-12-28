@@ -28,6 +28,7 @@ module Umarell
   # One function per kind of target a tool row can name
   module Targets
     WORKFLOWS = '.github/workflows/*.{yml,yaml}'
+    AUTOMATION = [WORKFLOWS, '.github/dependabot.{yml,yaml}', '.github/actions/**/action.{yml,yaml}'].freeze
 
     module_function
 
@@ -131,15 +132,19 @@ module Umarell
       Target.of(paths.reject { |path| path.end_with?('.dockerignore') })
     end
 
-    def workflows(request)
-      return Target.of(matching(request, WORKFLOWS)) unless request.whole_project?
+    def workflows(request) = Target.of(github_files(request, [WORKFLOWS]))
 
-      Target.of(Dir.glob(WORKFLOWS, base: request.project).sort)
+    def github_automation(request) = Target.of(github_files(request, AUTOMATION))
+
+    def github_files(request, patterns)
+      return Dir.glob(patterns, base: request.project).sort if request.whole_project?
+
+      patterns.flat_map { |pattern| matching(request, pattern, File::FNM_PATHNAME) }
     end
 
-    # The selected files whose path matches
-    def matching(request, pattern)
-      relative(request.files).select { |path| File.fnmatch?(pattern, path, File::FNM_EXTGLOB) }
+    # The selected files whose path matches. With FNM_PATHNAME a pattern matches as in Dir.glob
+    def matching(request, pattern, flags = 0)
+      relative(request.files).select { |path| File.fnmatch?(pattern, path, File::FNM_EXTGLOB | flags) }
     end
   end
 end
