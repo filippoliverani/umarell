@@ -1,23 +1,22 @@
 # frozen_string_literal: true
 
+require_relative 'spec_suite'
+
 module Umarell
   # Which spec files cover which source files, by the folder layout of the project
   class SpecMap
-    RAILS_ROOTS = { 'app/' => 'spec/', 'lib/' => 'spec/lib/' }.freeze
-    GEM_ROOTS = { 'lib/' => 'spec/' }.freeze
-    SPEC = %r{\Aspec/(.*/)?[^/]*_spec\.rb\z}
+    # Each folder of sources, with where its specs are below the suite's folder
+    RAILS_ROOTS = { 'app/' => '', 'lib/' => 'lib/' }.freeze
+    GEM_ROOTS = { 'lib/' => '' }.freeze
 
     def self.for(project = './')
-      new(project, File.directory?(File.join(project, 'app')) ? RAILS_ROOTS : GEM_ROOTS)
+      new(project, File.directory?(File.join(project, 'app')) ? RAILS_ROOTS : GEM_ROOTS, SpecSuite.of(project))
     end
 
-    def self.given_specs(paths)
-      paths.grep(SPEC)
-    end
-
-    def initialize(project, roots)
+    def initialize(project, roots, suite)
       @project = project
       @roots = roots
+      @suite = suite
       @source = /\A(?:#{roots.keys.join('|')}).*\.rb\z/
     end
 
@@ -25,18 +24,21 @@ module Umarell
       paths.grep(@source)
     end
 
+    def given_specs(paths)
+      @suite.given(paths)
+    end
+
     # The specs among the paths, and the existing specs of the sources, the deleted ones included
     def specs(paths, deleted = [])
       mapped = sources(paths + deleted).flat_map { |path| candidates(path) }
-      (self.class.given_specs(paths) + mapped.select { |path| spec?(path) }).uniq.sort
+      (given_specs(paths) + mapped.select { |path| spec?(path) }).uniq.sort
     end
 
     private
 
     def candidates(path)
       root = @roots.keys.find { |prefix| path.start_with?(prefix) }
-      spec = path.sub(root, @roots.fetch(root)).sub(/\.rb\z/, '_spec.rb')
-      [spec, spec.sub(%r{\Aspec/controllers/}, 'spec/requests/')]
+      @suite.specs_of(path.sub(root, @roots.fetch(root)))
     end
 
     def spec?(path)

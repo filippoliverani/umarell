@@ -6,7 +6,7 @@ require_relative 'mutants'
 require_relative 'mutation_check'
 require_relative 'sandbox'
 require_relative 'spec_coverage'
-require_relative 'spec_map'
+require_relative 'spec_suite'
 require_relative 'targets'
 
 module Umarell
@@ -28,11 +28,12 @@ module Umarell
     module_function
 
     def analysis(_tool, request, paths, &)
-      specs = SpecMap.given_specs(paths)
+      suite = SpecSuite.of(request.project)
+      specs = suite.given(paths)
       mutants = Mutants.new(paths - specs, base: Changes.new(request.base).merge_base)
       raise NothingToCheck, nothing_to_undo(mutants.deletions) if mutants.to_a.empty?
 
-      [prove(mutants, specs, request.config.mutations, &)]
+      [prove(mutants, specs, request.config.mutations_of(suite), &)]
     end
 
     def nothing_to_undo(deletions)
@@ -50,10 +51,9 @@ module Umarell
 
     # The verdicts on the mutants. The block takes how many have been tried, as a text
     def check(mutants, coverage, settings)
-      command = [*settings.command, '--fail-fast', '--order', 'defined']
       tried = ->(done, total) { yield "#{done} of #{total} changes tried" }
       MutationCheck.new(mutants.to_a, coverage, tried:).call(Sandbox.all(settings)) do |specs, sandbox|
-        sandbox.run(*command, *specs).success?
+        sandbox.run(*settings.command, *specs).success?
       end
     end
 

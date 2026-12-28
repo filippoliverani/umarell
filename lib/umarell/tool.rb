@@ -14,8 +14,8 @@ module Umarell
 
   # Everything umarell knows about one bundled tool
   Tool = Data.define(
-    :name, :options, :command_options, :autofix_options, :json_options, :targets, :analysis, :parser,
-    :advisory, :requires, :summary
+    :name, :options, :config_options, :command_options, :autofix_options, :json_options, :targets, :analysis,
+    :parser, :advisory, :requires, :summary
   ) do
     def initialize(name:, **row)
       super(**self.class::DEFAULTS, name:, **row)
@@ -71,7 +71,8 @@ module Umarell
     end
 
     def arguments(request)
-      options + (request.autofix? ? autofix_options : []) + (request.parsed? ? json_options : [])
+      options + config_options.call(request) + (request.autofix? ? autofix_options : []) +
+        (request.parsed? ? json_options : [])
     end
   end
 
@@ -82,8 +83,8 @@ module Umarell
   end
 
   Tool::DEFAULTS = {
-    options: [], command_options: ->(_request) { {} }, autofix_options: [], json_options: [],
-    targets: Targets.files, analysis: Tool::COMMAND, parser: ->(_output) { [] }, advisory: false, requires: {},
-    summary: ''
+    options: [], config_options: ->(_request) { [] }, command_options: ->(_request) { {} }, autofix_options: [],
+    json_options: [], targets: Targets.files, analysis: Tool::COMMAND, parser: ->(_output) { [] }, advisory: false,
+    requires: {}, summary: ''
   }.freeze
 end

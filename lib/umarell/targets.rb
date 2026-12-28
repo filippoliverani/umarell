@@ -2,7 +2,7 @@
 
 require_relative 'changes'
 require_relative 'config'
-require_relative 'git'
+require_relative 'project_files'
 require_relative 'spec_map'
 
 module Umarell
@@ -27,13 +27,7 @@ module Umarell
 
   # One function per kind of target a tool row can name
   module Targets
-    # The first line of a sh or bash script, for git grep and for Ruby
-    SHEBANG = '^#!.*[/ ](ba)?sh( |$)'
-    DOCKERFILES = 'Dockerfile*'
     WORKFLOWS = '.github/workflows/*.{yml,yaml}'
-    # The key every VCR cassette starts with, for git grep and for Ruby
-    CASSETTE = '^http_interactions:'
-    YAML_FILES = %w[*.yml *.yaml].freeze
 
     module_function
 
@@ -82,24 +76,8 @@ module Umarell
 
     # The cassettes among the selected files, or every one git does not ignore
     def cassettes(request)
-      whole = request.whole_project?
-      paths = whole ? recorded_cassettes(request.project) : request.files.select { |path| cassette?(path) }
-      Target.of(paths, empty: 'no cassettes')
-    end
-
-    # Two searches, because --untracked adds new files and leaves out a tracked one that matches an ignore pattern
-    def recorded_cassettes(project)
-      [[], ['--untracked']].flat_map { |scope| grep_cassettes(project, *scope) }.uniq.sort
-    end
-
-    # -G overrides the pattern type the user's git configuration can set
-    def grep_cassettes(project, *scope)
-      Git.grep('-G', *scope, '-e', CASSETTE, '--', *YAML_FILES, Changes::WITHOUT_VENDORED_GEMS, chdir: project)
-    end
-
-    def cassette?(path)
-      YAML_FILES.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_DOTMATCH) } && File.file?(path) &&
-        File.foreach(path, mode: 'rb').any? { |line| line.match?(CASSETTE) }
+      files = request.files.select { |path| ProjectFiles.cassette?(path) }
+      Target.of(request.whole_project? ? ProjectFiles.cassettes(request.project) : files, empty: 'no cassettes')
     end
 
     # Without paths undercover takes every change since the base
@@ -113,7 +91,7 @@ module Umarell
     def mutants(request)
       map = SpecMap.for(request.project)
       files = request.files
-      return mutation_paths(map.sources(files), SpecMap.given_specs(files)) unless request.whole_project?
+      return mutation_paths(map.sources(files), map.given_specs(files)) unless request.whole_project?
 
       changed_mutants(map, Changes.new(request.base))
     end
@@ -142,25 +120,15 @@ module Umarell
     end
 
     def shell_scripts(request)
-      return Target.of(tracked_shell_scripts(request.project)) if request.whole_project?
+      return Target.of(ProjectFiles.shell_scripts(request.project)) if request.whole_project?
 
-      Target.of(request.files.select { |path| shell_script?(path) })
-    end
-
-    # git grep matches any line of a file
-    def tracked_shell_scripts(project)
-      Git.grep('-IE', SHEBANG, chdir: project)
-         .select { |path| shell_script?(File.join(project, path)) }
+      Target.of(request.files.select { |path| ProjectFiles.shell_script?(path) })
     end
 
     def dockerfiles(request)
-      paths = request.whole_project? ? tracked_dockerfiles(request.project) : matching(request, DOCKERFILES)
+      whole = request.whole_project?
+      paths = whole ? ProjectFiles.dockerfiles(request.project) : matching(request, ProjectFiles::DOCKERFILES)
       Target.of(paths.reject { |path| path.end_with?('.dockerignore') })
-    end
-
-    def tracked_dockerfiles(project)
-      Git.list('ls-files', '-z', '--', DOCKERFILES, chdir: project)
-         .select { |path| File.file?(File.join(project, path)) }
     end
 
     def workflows(request)
@@ -172,10 +140,6 @@ module Umarell
     # The selected files whose path matches
     def matching(request, pattern)
       relative(request.files).select { |path| File.fnmatch?(pattern, path, File::FNM_EXTGLOB) }
-    end
-
-    def shell_script?(path)
-      File.file?(path) && File.open(path, 'rb', &:gets).to_s.match?(SHEBANG)
     end
   end
 end

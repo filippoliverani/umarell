@@ -7,8 +7,18 @@ require 'yaml'
 module Umarell
   # How `umarell mutations` runs the specs of the project
   MutationSettings = Data.define(:command, :workers, :copy, :link, :env) do
-    def initialize(command: 'bundle exec rspec', workers: 1, copy: [], link: [], env: {})
-      super(command: Shellwords.split(command), workers:, copy:, link:, env: env.to_h { |*pair| pair.map(&:to_s) })
+    def self.parse(command: nil, **settings)
+      new(command: command && Shellwords.split(command), **settings)
+    end
+
+    def initialize(command: nil, workers: 1, copy: [], link: [], env: {})
+      super(command:, workers:, copy:, link:, env: env.to_h { |*pair| pair.map(&:to_s) })
+    end
+
+    # The settings whose command runs the specs of the suite: the project's own when it names one, else the
+    # suite's, with what umarell adds to either
+    def running(suite)
+      with(command: [*(command || suite.command), *suite.options])
     end
   end
 
@@ -26,7 +36,7 @@ module Umarell
       refuse(problem) if problem
 
       new(limits: document.fetch('qlty', {}).fetch('limits', {}).transform_keys(&:to_sym),
-          mutations: MutationSettings.new(**document.fetch('mutations', {}).transform_keys(&:to_sym)))
+          mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)))
     end
 
     def self.refuse(problem)
@@ -35,6 +45,10 @@ module Umarell
 
     def initialize(limits: {}, mutations: MutationSettings.new)
       super
+    end
+
+    def mutations_of(suite)
+      mutations.running(suite)
     end
   end
 

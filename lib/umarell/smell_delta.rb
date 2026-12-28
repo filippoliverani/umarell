@@ -1,8 +1,8 @@
 # frozen_string_literal: true
 
 require 'fileutils'
-require 'tmpdir'
 
+require_relative 'base_tree'
 require_relative 'changes'
 require_relative 'command'
 require_relative 'git'
@@ -20,7 +20,11 @@ module Umarell
       smells += Parsers.reek_smells(Command.new('reek', [*REEK, *ruby], chdir:).run.checked.stdout) if ruby.any?
       smells
     end
-    CONFIGURATION = %w[.qlty/qlty.toml .reek.yml].freeze
+    # Copies today's configuration into a tree, so that a change to it does not make every smell new
+    CONFIGURE = lambda do |tree|
+      FileUtils.mkdir_p(File.join(tree, '.qlty'))
+      %w[.qlty/qlty.toml .reek.yml].each { |path| FileUtils.install(path, File.join(tree, path)) if File.file?(path) }
+    end
 
     def self.analysis(_tool, request, paths)
       changes = Changes.new(request.base)
@@ -54,28 +58,9 @@ module Umarell
       existing = Git.list('ls-tree', '-r', '-z', '--name-only', @base, '--', *@paths)
       return [] if existing.empty?
 
-      Dir.mktmpdir('umarell-smells') do |tree|
-        build_base(tree)
+      BaseTree.open(@base) do |tree|
+        CONFIGURE.call(tree)
         @runner.call(existing, chdir: tree)
-      end
-    end
-
-    # The whole tree at the base, with today's configuration, in a repository because Qlty needs one
-    def build_base(tree)
-      # Named on the command line, which wins over the GIT_DIR a git hook sets
-      Git.read("--git-dir=#{tree}/.git", "--work-tree=#{tree}", 'init', '--quiet')
-      extract_base(tree)
-      FileUtils.mkdir_p(File.join(tree, '.qlty'))
-      CONFIGURATION.each { |path| FileUtils.install(path, File.join(tree, path)) if File.file?(path) }
-    end
-
-    # Through an index of its own rather than git archive, which leaves out the export-ignore files
-    def extract_base(tree)
-      revision = Git.read('rev-parse', "#{@base}:./").chomp
-      environment = { 'GIT_DIR' => Git.read('rev-parse', '--absolute-git-dir').chomp, 'GIT_WORK_TREE' => tree,
-                      'GIT_INDEX_FILE' => File.join(tree, '.git/index') }
-      [['read-tree', revision], %w[checkout-index --all --force]].each do |command|
-        Command.new('git', command, environment:, chdir: tree).run.checked
       end
     end
   end
