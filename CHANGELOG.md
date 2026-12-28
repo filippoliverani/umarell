@@ -24,6 +24,7 @@
 - The summary is a table with one row per tool: name, state, then the seconds it took or the reason it was skipped. A script that matched `rubocop: failed` in the summary matches `^rubocop +failed` now, or reads `--format json`.
 - `umarell mutations` is skipped when the change leaves nothing to undo, as when it only deletes lines, and the summary says why. It passed, with `Mutants: 0`. In the JSON document its status is `skipped`.
 - `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
+- Umarell reads brakeman's report when `config/brakeman.yml` sets `:output_files:`. A run with warnings failed there with `exited with status 3 and printed nothing`. Brakeman does not write the files named there when umarell runs it.
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.
 - `umarell mutations` undoes each edit on its own when git's `diff.interHunkContext` is set. It undid edits close to each other as one. It also undoes the edits in a file that `.gitattributes` marks `-diff`, where it found none.

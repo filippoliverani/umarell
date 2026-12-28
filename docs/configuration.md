@@ -56,4 +56,4 @@ With `-m` or a file target, umarell picks the files with erb_lint's default glob
 
 ## Brakeman
 
-Umarell passes `-w2`, so Brakeman reports the warnings it has high or medium confidence in and leaves out the weak ones.
+Umarell passes `-w2`, so Brakeman reports the warnings it has high or medium confidence in and leaves out the weak ones. It also passes `-o /dev/stdout`, so it can read the report. Brakeman then does not write the files that `:output_files:` names in `config/brakeman.yml`.

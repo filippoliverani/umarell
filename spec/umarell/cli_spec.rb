@@ -56,7 +56,7 @@ describe Umarell::CLI do
 
     [
       ['bundler-audit', %w[check --update an_app]],
-      ['brakeman', %w[-w2 -q --no-pager --no-summary an_app]],
+      ['brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout an_app]],
       ['rubocop', %w[--force-exclusion --only-recognized-file-types an_app]],
       ['erb_lint', %w[--allow-no-files an_app]],
       ['reek', %w[--force-exclusion an_app]]
