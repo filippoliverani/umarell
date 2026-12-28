@@ -11,7 +11,7 @@ They take `--base`, `-q`, `--verbose`, `-f` and `-h`, which work as in [Options]
 
 They need a git repository and a base to compare with, and stop with exit status 1 without them.
 
-When nothing is found, the run prints only its summary line; `--verbose` prints the tool's report too.
+When nothing is found, the run prints only its opening line and its summary line; `--verbose` prints the tool's report too.
 
 ## umarell coverage
 
@@ -84,6 +84,15 @@ Mutants: 1, survived: 1, unproven: 0, advisory
 
 mutations  advisory  41.2s
 ```
+
+Each mutant gets one of these verdicts:
+
+| Verdict | Meaning |
+| --- | --- |
+| `killed` | a spec failed, so the specs notice the change |
+| `SURVIVED` | the specs pass without the change |
+| `SURVIVED, uncovered` | in the recorded run no spec process ran these lines, so umarell runs no spec for this mutant |
+| `UNPROVEN` | the specs fail in the copy without the mutation too, so they say nothing about the change |
 
 The check can take minutes. On a terminal the last line counts the changes it has tried, as in `waiting for mutations, 12 of 40 changes tried`. In a pipe or a file umarell prints nothing between `Running mutations` and the end.
 

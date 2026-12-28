@@ -52,7 +52,7 @@ When the project has its own configuration, name the plugins you want under `plu
 
 ## erb_lint
 
-With `-m` or a file target, umarell picks the files with erb_lint's default glob and ignores a `glob` set in `.erb_lint.yml`.
+With `-m`, `--changed`, a file or several targets, umarell picks the files with erb_lint's default glob and ignores a `glob` set in `.erb_lint.yml`.
 
 ## Brakeman
 
