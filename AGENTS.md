@@ -13,6 +13,9 @@ Reek runs on its defaults, with no `.reek.yml` and no `:reek:` comments. When it
 
 - Everything umarell knows about a bundled tool is one `Umarell::Tool` row in `lib/umarell/cli.rb`. A tool's JSON is parsed by one function in `lib/umarell/parsers.rb`, tested against a recorded fixture in `spec/fixtures/`.
 - A row holds the tool's flags, or names the `analysis` that runs it. An external tool's row names its binary and the URL of its install page in `requires`.
+- A row's `options` are what umarell needs to run the tool and read its output. A default the project's own configuration can express goes in `config_options`, a function that returns nothing when the project sets it.
+- A file pattern the tool's own configuration can set is read from that configuration in the row's function in `lib/umarell/targets.rb`, as `Targets.templates` does for erb_lint's `glob`.
+- A default no tool file can express is a key in `.umarell.yml`, with its default in `Config`.
 - What a row is pointed at is one function in `lib/umarell/targets.rb`.
 - Never call `Dir.chdir` in `lib/`: the tools run in threads and share the current directory. Pass `chdir:` to the command.
 - Record the trufflehog fixture from a freshly generated RSA key, with `--no-verification --results=verified,unknown,unverified --json`. Then scan the fixture with the row's own flags: it must exit 0, or umarell's own run fails on it.
