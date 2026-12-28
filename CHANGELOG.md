@@ -1,6 +1,15 @@
 # Changelog
 
-## [4.0.0] - 2026-12-27
+## [4.0.0] - 2026-12-28
+
+### Breaking
+
+- A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
+- Umarell's own lines start with `==> ` where they started with `~~~~~~~ [Umarell] `: the opening line, the line above a tool's output and the totals.
+- The summary is a table with one row per tool: name, state, then the seconds it took or the reason it was skipped. A script that matched `rubocop: failed` in the summary matches `^rubocop +failed` now, or reads `--format json`.
+- `umarell mutations` is skipped when the change leaves nothing to undo, as when it only deletes lines, and the summary says why. It passed, with `Mutants: 0`. In the JSON document its status is `skipped`.
+- `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
+- With `-m`, `--changed`, a file or several targets, `qlty` checks the whole project against its limits, and brakeman scans the whole application, and bundler-audit runs when `Gemfile.lock` is among the selected files. Brakeman lists the warnings located in the selected files or in a view it reports they render, one per line as `file:line: (check) message`. A warning a selected file causes elsewhere may show only in a whole-project run, and a file brakeman cannot parse fails the run, selected or not. The three were skipped, so a run that passed can fail now. Without the lockfile bundler-audit is still skipped, and the summary says `Gemfile.lock is not among the selected files`.
 
 ### Added
 
@@ -19,12 +28,6 @@
 
 ### Changed
 
-- A tool that passed prints nothing. Its line in the summary is all a run shows of it. `--verbose` prints every tool's output, as 3.0.0 did. This applies to `umarell coverage` and `umarell mutations` too, and to `-a`: add `--verbose` to see what rubocop corrected.
-- Umarell's own lines start with `==> ` where they started with `~~~~~~~ [Umarell] `: the opening line, the line above a tool's output and the totals.
-- The summary is a table with one row per tool: name, state, then the seconds it took or the reason it was skipped. A script that matched `rubocop: failed` in the summary matches `^rubocop +failed` now, or reads `--format json`.
-- `umarell mutations` is skipped when the change leaves nothing to undo, as when it only deletes lines, and the summary says why. It passed, with `Mutants: 0`. In the JSON document its status is `skipped`.
-- `umarell coverage` fails when a changed Ruby file is newer than `coverage/coverage.json`, and names the file. It passed on a stale report. Run the specs and the check in the same CI job.
-- With `-m`, `--changed`, a file or several targets, `qlty` checks the whole project against its limits, and brakeman scans the whole application, and bundler-audit runs when `Gemfile.lock` is among the selected files. Brakeman lists the warnings located in the selected files or in a view it reports they render, one per line as `file:line: (check) message`. A warning a selected file causes elsewhere may show only in a whole-project run, and a file brakeman cannot parse fails the run, selected or not. The three were skipped, so a run that passed can fail now. Without the lockfile bundler-audit is still skipped, and the summary says `Gemfile.lock is not among the selected files`.
 - Umarell reads brakeman's report when `config/brakeman.yml` sets `:output_files:`. A run with warnings failed there with `exited with status 3 and printed nothing`. Brakeman does not write the files named there when umarell runs it.
 - A text run of every tool starts with `Running 14 tools`, and the JSON document lists two more tools.
 - An offense without a line prints as `file: (rule) message`. It printed `file:: (rule) message`.
