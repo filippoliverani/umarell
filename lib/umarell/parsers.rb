@@ -2,6 +2,7 @@
 
 require 'json'
 
+require_relative 'brakeman_report'
 require_relative 'offense'
 require_relative 'undercover_warning'
 
@@ -39,7 +40,9 @@ module Umarell
       end
     end
 
-    def brakeman(output) = findings('brakeman', JSON.parse(output).fetch('warnings'), rule: 'check_name')
+    def brakeman(output) = brakeman_report(output).offenses
+
+    def brakeman_report(output) = BrakemanReport.new(JSON.parse(output))
 
     # Offenses out of flat entries, given the entry's key for each member it names differently
     def findings(tool, entries, **keys)
