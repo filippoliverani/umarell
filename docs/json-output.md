@@ -7,7 +7,7 @@
   "version": "4.0.0",
   "tools": [
     { "name": "bundler-audit", "status": "skipped" },
-    { "name": "brakeman", "status": "skipped" },
+    { "name": "brakeman", "status": "passed", "seconds": 0.4 },
     { "name": "rubocop", "status": "failed", "seconds": 1.5 },
     { "name": "erb_lint", "status": "skipped" },
     { "name": "reek", "status": "failed", "seconds": 1.0 },

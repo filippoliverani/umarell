@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'arguments'
+require_relative 'brakeman_scan'
 require_relative 'cassettes'
 require_relative 'command'
 require_relative 'coverage'
@@ -30,11 +31,12 @@ module Umarell
   QLTY = { 'qlty' => 'https://github.com/qltysh/qlty#installation' }.freeze
 
   TOOLS = [
-    Tool.new(name: 'bundler-audit', options: %w[check --update], targets: Targets.method(:project),
+    Tool.new(name: 'bundler-audit', options: %w[check --update], targets: Targets.method(:locked_project),
              json_options: %w[--quiet --format json], parser: Parsers.method(:bundler_audit)),
     # -o wins over :output_files: in config/brakeman.yml, which leaves nothing on stdout to read
     Tool.new(name: 'brakeman', options: %w[-w2 -q --no-pager --no-summary -o /dev/stdout],
-             targets: Targets.method(:rails_app), json_options: %w[-f json], parser: Parsers.method(:brakeman)),
+             targets: Targets.method(:rails_app), json_options: %w[-f json],
+             analysis: BrakemanScan.method(:analysis), parser: Parsers.method(:brakeman)),
     Tool.new(name: 'rubocop', options: %w[--force-exclusion --only-recognized-file-types],
              command_options: RubocopDefaults.method(:command_options), autofix_options: ['-a'],
              json_options: %w[--format json --no-display-cop-names], parser: Parsers.method(:rubocop)),

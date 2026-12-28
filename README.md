@@ -42,13 +42,13 @@ Or install it globally and run `umarell`:
 gem install umarell
 ```
 
-Upgrading from 3.x? In version 4.0.0 a tool that passed prints nothing unless you add `--verbose`, the summary is a table, and `umarell coverage` fails on a stale report. Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
+Upgrading from 3.x? In version 4.0.0 a tool that passed prints nothing unless you add `--verbose`, the summary is a table, and `umarell coverage` fails on a stale report. With `-m`, `--changed`, a file or several targets, brakeman, qlty and bundler-audit can run too, so a run that passed may fail: [Which files each run checks](#which-files-each-run-checks) says when. Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
 
 ## Requirements
 
 * MRI 3.3+
 * git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads
-* bundler-audit needs a `Gemfile.lock`, and the run fails without one.
+* bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one.
 * for the [external tools](#external-tools), their binaries
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
 
@@ -99,8 +99,8 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
-bundler-audit  skipped  runs only on the whole project
-brakeman       skipped  runs only on the whole project
+bundler-audit  skipped  Gemfile.lock is not among the selected files
+brakeman       passed   0.4s
 rubocop        failed   1.5s
 erb_lint       skipped  no supported files
 reek           failed   1.0s
@@ -110,10 +110,10 @@ hadolint       skipped  no supported files
 actionlint     skipped  no supported files
 zizmor         skipped  no supported files
 smells         skipped  no .qlty/qlty.toml
-qlty           skipped  runs only on the whole project
+qlty           skipped  no limit set in .umarell.yml
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
-==> 2 failed, 2 passed, 10 skipped in 1.6s
+==> 2 failed, 3 passed, 9 skipped in 1.6s
 ```
 
 A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed appears only in the summary, as a skipped one does. The summary has one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run.
@@ -156,11 +156,16 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 
 `--base` without `--changed` does not choose the files. It names the base for `smells` and `escapes`, and for trufflehog on a whole project.
 
-With `-m`, `--changed`, a file or several targets, umarell skips bundler-audit, brakeman and qlty, because they analyze whole projects. The other tools get only the files they support.
+With `-m`, `--changed`, a file or several targets, the tools get only the files they support. Three of them work on the whole project:
+
+* bundler-audit runs when `Gemfile.lock` is among the selected files, and is skipped otherwise.
+* brakeman scans the whole application and lists, one per line, the warnings located in the selected files, and those in a view when brakeman reports that a selected file renders it. It can pass when a selected file causes a warning in another file, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. `umarell --only brakeman` prints the full report, with every warning. A file brakeman cannot parse fails the run, selected or not.
+* qlty checks the whole project against its limits, because a change has to leave the project within them.
+
+Whenever bundler-audit runs, it first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 
 On a whole project:
 
-* bundler-audit first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 * trufflehog scans the files changed since the base, and leaves out the rest of the tree and its history.
 * shellcheck and hadolint check only the files git tracks.
 * `cassettes` checks every cassette git does not ignore, tracked or not.

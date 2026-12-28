@@ -38,7 +38,7 @@ export const requirements = [
   ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads"],
   ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
-  ["bundler-audit needs a `Gemfile.lock`, and the run fails without one."],
+  ["bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one."],
   ["Brakeman is skipped on a project without an `app` folder."],
 ];
 
@@ -80,8 +80,8 @@ app/models/post.rb:11:55: C: [Correctable] Style/Sample: Use sample instead of s
 app/models/post.rb -- 1 warning:
   [11]:NilCheck: Post#byline performs a nil-check [https://github.com/troessner/reek/blob/v6.6.0/docs/Nil-Check.md]
 
-bundler-audit  skipped  runs only on the whole project
-brakeman       skipped  runs only on the whole project
+bundler-audit  skipped  Gemfile.lock is not among the selected files
+brakeman       passed   0.4s
 rubocop        failed   1.5s
 erb_lint       skipped  no supported files
 reek           failed   1.0s
@@ -91,10 +91,10 @@ hadolint       skipped  no supported files
 actionlint     skipped  no supported files
 zizmor         skipped  no supported files
 smells         skipped  no .qlty/qlty.toml
-qlty           skipped  runs only on the whole project
+qlty           skipped  no limit set in .umarell.yml
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
-==> 2 failed, 2 passed, 10 skipped in 1.6s`;
+==> 2 failed, 3 passed, 9 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:

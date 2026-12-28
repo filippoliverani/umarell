@@ -41,18 +41,23 @@ module Umarell
       ->(request) { Target.of(request.paths(pattern)) }
     end
 
-    def project(request)
-      request.whole_project? ? Target.of([request.project]) : Target.none('runs only on the whole project')
+    # The whole project, whatever files are selected
+    def project(request) = Target.of([request.project])
+
+    # Bundler-audit reads the lockfile, so under a selection it runs when the lockfile is part of it
+    def locked_project(request)
+      return project(request) if request.whole_project? || relative(request.files).include?('Gemfile.lock')
+
+      Target.none('Gemfile.lock is not among the selected files')
     end
 
     def rails_app(request)
       request.rails? ? project(request) : Target.none('not a Rails application: no app folder')
     end
 
+    # A limit holds for the tree a change leaves, whatever files it touched
     def limited_project(request)
-      return Target.none('no limit set in .umarell.yml') if request.whole_project? && request.config.limits.empty?
-
-      project(request)
+      request.config.limits.empty? ? Target.none('no limit set in .umarell.yml') : project(request)
     end
 
     # The selected files, in the paths git and Qlty name them with

@@ -80,14 +80,14 @@ describe Umarell::CLI do
     expect(Umarell::Command).to have_received(:new).with('reek', ['--force-exclusion', './-r./a.rb'])
   end
 
-  it 'skips the project tools when files are selected' do
+  it 'runs brakeman and skips bundler-audit when the lockfile is not selected' do
     request = Umarell::Request.new(rails: true, files: ['app/a.rb', 'app/views/a.html.erb', 'README.md'])
 
-    expect { run_cli(request) }.to output(
-      /^bundler-audit +skipped  runs only on the whole project$.*^brakeman +skipped  runs only on the whole project$/m
-    ).to_stdout
+    expect { run_cli(request) }
+      .to output(/^bundler-audit +skipped  Gemfile\.lock is not among the selected files$/).to_stdout
     expect(Umarell::Command).not_to have_received(:new).with('bundler-audit', anything)
-    expect(Umarell::Command).not_to have_received(:new).with('brakeman', anything)
+    expect(Umarell::Command).to have_received(:new)
+      .with('brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout -f json ./])
   end
 
   it 'skips a tool when no selected file is supported' do
@@ -141,7 +141,7 @@ describe Umarell::CLI do
 
   it 'ends with one summary line per tool and the totals' do
     summary = <<~SUMMARY
-      bundler-audit  skipped  runs only on the whole project
+      bundler-audit  skipped  Gemfile.lock is not among the selected files
       brakeman       skipped  not a Rails application: no app folder
       rubocop        failed   0.0s
       erb_lint       skipped  no supported files
@@ -152,7 +152,7 @@ describe Umarell::CLI do
       actionlint     skipped  no supported files
       zizmor         skipped  no supported files
       smells         skipped  no .qlty/qlty.toml
-      qlty           skipped  runs only on the whole project
+      qlty           skipped  no limit set in .umarell.yml
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
       ==> 1 failed, 2 passed, 11 skipped in 0.0s
@@ -350,6 +350,18 @@ describe Umarell::CLI do
       expect(Umarell::Command).not_to have_received(:new).with('bundler-audit', anything)
     end
 
+    it 'runs bundler-audit when the lockfile is modified' do
+      run_cli(Umarell::Request.new(files: ['Gemfile.lock'], selection: :modified))
+
+      expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
+    it 'runs bundler-audit when the lockfile is among the targets' do
+      run_cli(Umarell::Request.new(files: ['./Gemfile.lock', 'a.rb'], selection: :targets))
+
+      expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
     it 'says so and runs no tool when nothing changed' do
       expect { run_cli(Umarell::Request.new(selection: :changed)) }.to output("umarell: no changed files\n").to_stdout
       expect { run_cli(Umarell::Request.new(selection: :changed, deleted: ['a.rb'])) }
@@ -377,6 +389,55 @@ describe Umarell::CLI do
       run_cli(Umarell::Request.new(base: 'a_parent'))
 
       expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+  end
+
+  context 'with brakeman on a selection of files' do
+    let(:scan) { { 'brakeman' => success.with(status: 3, stdout: fixture('brakeman_rendered.json')) } }
+
+    it 'lists the brakeman warnings the selected files take part in' do
+      request = Umarell::Request.new(rails: true, only: ['brakeman'], selection: :modified,
+                                     files: ['app/controllers/users_controller.rb'], format: :json)
+      status = nil
+
+      expect(document { status = run_cli(request, scan) }.fetch('offenses')).to eq(
+        [{ 'tool' => 'brakeman', 'file' => 'app/views/users/show.html.erb', 'line' => 1,
+           'rule' => 'CrossSiteScripting', 'message' => 'Unescaped parameter value' },
+         { 'tool' => 'brakeman', 'file' => 'app/controllers/users_controller.rb', 'line' => 8,
+           'rule' => 'SQL', 'message' => 'Possible SQL injection' }]
+      )
+      expect(status).to eq(1)
+    end
+
+    it 'prints one line per brakeman warning in a text run' do
+      request = Umarell::Request.new(rails: true, only: ['brakeman'], selection: :modified,
+                                     files: ['app/controllers/users_controller.rb'])
+
+      expect { run_cli(request, scan) }.to output(include(<<~OUTPUT)).to_stdout
+        ==> brakeman: failed in 0.0s
+        app/views/users/show.html.erb:1: (CrossSiteScripting) Unescaped parameter value
+        app/controllers/users_controller.rb:8: (SQL) Possible SQL injection
+      OUTPUT
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout -f json ./])
+    end
+
+    it 'passes brakeman when its warnings are in other files' do
+      request = Umarell::Request.new(rails: true, only: ['brakeman'], selection: :modified, files: ['README.md'])
+      status = nil
+
+      expect { status = run_cli(request, scan) }.to output(/^brakeman +passed/).to_stdout
+      expect(status).to eq(0)
+    end
+
+    it 'keeps failing on what brakeman could not read' do
+      request = Umarell::Request.new(rails: true, only: ['brakeman'], selection: :modified, files: ['README.md'])
+      report = '{"warnings":[],"errors":[{"error":"app/models/broken.rb:3 :: parse error","location":"x"}]}'
+      status = nil
+
+      expect { status = run_cli(request, 'brakeman' => success.with(status: 7, stdout: report)) }
+        .to output(%r{^app/models/broken\.rb:3 :: parse error$}).to_stdout
+      expect(status).to eq(1)
     end
   end
 
@@ -848,11 +909,27 @@ describe Umarell::CLI do
         .to output(/^qlty +skipped  no limit set in \.umarell\.yml$/).to_stdout
     end
 
-    it 'skips qlty on a scoped run' do
+    it 'checks the whole tree for a file target' do
       write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 1\n")
+      status = nil
 
-      expect { run_cli(Umarell::Request.for('./', only: ['qlty'], files: ['a.rb'], selection: :targets)) }
-        .to output(/^qlty +skipped  runs only on the whole project$/).to_stdout
+      expect { status = run_cli(Umarell::Request.for('./', only: ['qlty'], files: ['a.rb'], selection: :targets), qlty) }
+        .to output(/Smells: 6, the limit is 1 \(5 over\)\n.*^qlty +failed/m).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it 'checks the whole tree with --changed' do
+      write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 1\n")
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.for('./', only: ['qlty'], files: ['a.rb'], selection: :changed), qlty) }
+        .to output(/Smells: 6, the limit is 1 \(5 over\)\n.*^qlty +failed/m).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it 'skips qlty with --changed when .umarell.yml sets no limit' do
+      expect { run_cli(Umarell::Request.for('./', only: ['qlty'], files: ['a.rb'], selection: :changed)) }
+        .to output(/^qlty +skipped  no limit set in \.umarell\.yml$/).to_stdout
     end
   end
 

@@ -102,7 +102,7 @@ const checks = [
           <div class="prose">
             <h2>What a run prints</h2>
             <p>Umarell runs the tools at the same time. Each one that failed or has advisory findings gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
-            <p>This run has <code>-m</code>, so it checks the one file that changed. Ten tools are skipped. Three of them, bundler-audit, brakeman and qlty, analyze only whole projects. The smells check found no <code>.qlty/qlty.toml</code>, and the other six had no file of their kind to check.</p>
+            <p>This run has <code>-m</code>, so it checks the one file that changed. Nine tools are skipped. bundler-audit runs when the change touches <code>Gemfile.lock</code>, the smells check found no <code>.qlty/qlty.toml</code>, qlty has no limit set, and the other six had no file of their kind to check.</p>
           </div>
           <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("==> ") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>
         </div>
@@ -147,7 +147,7 @@ const checks = [
           </div>
           <div class="split">
             <div class="prose">
-              <p><code>-m</code> checks only the files you changed and have not committed yet, so it fits a pre-commit hook. <code>--changed</code> adds the files your branch committed since it left the default branch.</p>
+              <p><code>-m</code> selects the files you changed and have not committed yet, so it fits a pre-commit hook. <code>--changed</code> adds the files your branch committed since it left the default branch. Most tools check only the selected files. Brakeman and qlty still analyze the whole project.</p>
               <p><code>-a</code> lets rubocop and erb_lint fix what they can. Without <code>-a</code>, umarell changes no file.</p>
               <p><code>--format json</code> prints one JSON document that a coding agent or a script can read. Each offense has its file, line, rule and message. <a href={`${docs}/json-output.md`}>JSON output</a> describes the document and has a Claude Code hook that runs umarell after every edit.</p>
             </div>
