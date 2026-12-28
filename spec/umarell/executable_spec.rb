@@ -35,6 +35,20 @@ describe 'umarell executable' do
       expect(rubocop_offenses.map(&:first)).not_to include('nested/b.rb')
     end
 
+    it 'checks minitest tests with rubocop-minitest where the project has no RuboCop config' do
+      write_files('test/tally_test.rb' => <<~RUBY)
+        class TallyTest < Minitest::Test
+          def test_add_zero
+            assert_equal nil, Tally.new.add(0)
+          end
+        end
+      RUBY
+
+      expect(rubocop_offenses).to include(['test/tally_test.rb', 'Minitest/AssertNil'])
+      FileUtils.mkdir('app')
+      expect(rubocop_offenses).to include(['test/tally_test.rb', 'Minitest/AssertNil'])
+    end
+
     it 'respects a config named in a .rubocop options file' do
       File.write('a.rb', code)
       File.write('mine.yml', "AllCops:\n  DisabledByDefault: true\nStyle/RescueStandardError:\n  Enabled: true\n")
@@ -64,6 +78,42 @@ describe 'umarell executable' do
                                '--format', 'json')
       JSON.parse(stdout.force_encoding(Encoding::UTF_8)).fetch('offenses')
           .select { |offense| offense['tool'] == 'rubocop' }.map { |offense| offense.values_at('file', 'rule') }
+    end
+  end
+
+  context 'with a minitest project' do
+    around do |example|
+      Dir.mktmpdir { |dir| Dir.chdir(dir) { example.run } }
+    end
+
+    it 'records a minitest run for umarell mutations' do
+      init_repository
+      write_files('.gitignore' => "/coverage\n", 'lib/tally.rb' => "class Tally\n  def up\n    1\n  end\nend\n",
+                  'test/tally_test.rb' => <<~RUBY)
+                    require 'simplecov'
+                    SimpleCov.start
+                    require 'minitest/autorun'
+                    require 'umarell/minitest'
+                    require 'tally'
+
+                    class TallyTest < Minitest::Test
+                      def test_up
+                        assert_equal 1, Tally.new.up
+                      end
+                    end
+                  RUBY
+      commit_all
+
+      expect(recorded_run).to include('spec_files' => ['test/tally_test.rb'], 'passed' => true)
+      expect(recorded_run('-i', '/nothing/')).to include('passed' => false)
+    end
+
+    def recorded_run(*options)
+      library = File.expand_path('../../lib', __dir__)
+      output, = Open3.capture2e(RbConfig.ruby, '-Ilib', "-I#{library}", 'test/tally_test.rb', *options)
+      records = Dir.glob('coverage/spec_runs/*.json')
+      expect(records.size).to eq(1), output
+      JSON.parse(File.read(records.first))
     end
   end
 

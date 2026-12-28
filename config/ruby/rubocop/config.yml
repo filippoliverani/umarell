@@ -2,6 +2,7 @@ plugins:
   - rubocop-performance
   - rubocop-rake
   - rubocop-rspec
+  - rubocop-minitest
   - rubocop-factory_bot
   - rubocop-capybara
 

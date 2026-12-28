@@ -2,6 +2,8 @@
 
 `umarell coverage` and `umarell mutations` check the change since the base, committed or not. The base is the one [`--changed` uses](../README.md#which-files-each-run-checks), and `--base` names another.
 
+Both work with RSpec and with minitest. Umarell reads the folders of the project: with a `spec` folder it is an RSpec project, and without one a `test` folder makes it a minitest project. On this page a spec is a test file of either.
+
 ```
 Usage: umarell coverage [options] [path ...]
 Usage: umarell mutations [options] [path ...]
@@ -36,6 +38,8 @@ Then run the specs before each check:
 bundle exec rspec
 bundle exec umarell coverage
 ```
+
+With minitest, put the same lines at the top of `test/test_helper.rb`, before `require 'minitest/autorun'` or `rails/test_help`, with `add_filter(%r{^/test/})`, and run the tests with `bin/rails test` or `bundle exec minitest` before the check.
 
 Here the change added an early return for `nil`, and no spec takes it:
 
@@ -130,6 +134,11 @@ mutations  skipped  no change to undo, changes that only delete lines: 2
 | with an `app` folder | `lib/tally.rb` | `spec/lib/tally_spec.rb` |
 | | `app/models/post.rb` | `spec/models/post_spec.rb` |
 | | `app/controllers/posts_controller.rb` | `spec/controllers/posts_controller_spec.rb` and `spec/requests/posts_controller_spec.rb` |
+| with a `test` folder | `lib/tally.rb` | `test/tally_test.rb` or `test/test_tally.rb` |
+| with a `test` and an `app` folder | `lib/tally.rb` | `test/lib/tally_test.rb` |
+| | `app/models/post.rb` | `test/models/post_test.rb` |
+
+`test/test_helper.rb` is never taken for a test file.
 
 To choose the files yourself, name the sources and the specs, as files or folders: `umarell mutations lib/tally.rb spec/tally_spec.rb`. Umarell does not look up the specs of the sources you name. Without any spec it checks nothing and exits 0:
 
@@ -140,10 +149,14 @@ $ umarell mutations lib/tally.rb
 mutations  skipped  no specs to run the mutants against
 ```
 
+Umarell runs the specs with `bundle exec rspec --fail-fast --order defined`, in a Rails application with a `test` folder with `bin/rails test --fail-fast`, and in another project with a `test` folder with `bundle exec minitest`, which needs minitest 6. [`mutations.command`](configuration.md#umarellyml) names another command. With minitest 5 use `bundle exec ruby -Itest -e 'ARGV.each { |file| require "./#{file}" }'`.
+
 To run only the specs that reach each mutant, add this line after `SimpleCov.start`, ignore `coverage` in git too, and run the specs before the check:
 
 ```ruby
 require 'umarell/rspec'
 ```
+
+With minitest the line is `require 'umarell/minitest'`, after `SimpleCov.start` and after `require 'minitest/autorun'` or `rails/test_help`. With Rails' `parallelize` the record is not used, and umarell runs every selected test for every mutant.
 
 It records what each spec process ran, so it narrows the choice when the specs run in several processes. Umarell uses the record only when that run passed and no file has changed since. Otherwise it runs every selected spec for every mutant, and says so.

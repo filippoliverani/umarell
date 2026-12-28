@@ -38,6 +38,14 @@ describe Umarell::SpecMap do
       expect(map.specs([], ['app/services/gone_service.rb'])).to eq(['spec/services/gone_service_spec.rb'])
     end
 
+    it 'looks for the tests of app and lib files below test' do
+      write_files('test/models/post_test.rb' => '', 'test/controllers/posts_controller_test.rb' => '',
+                  'test/lib/db_test.rb' => '')
+
+      expect(map.specs(['app/models/post.rb', 'app/controllers/posts_controller.rb', 'lib/db.rb']))
+        .to eq(['test/controllers/posts_controller_test.rb', 'test/lib/db_test.rb', 'test/models/post_test.rb'])
+    end
+
     it 'leaves out a source with no matching spec' do
       expect(map.specs(['app/services/tax_service.rb', 'config/ci.rb'])).to eq([])
     end
@@ -50,6 +58,24 @@ describe Umarell::SpecMap do
 
   it 'maps lib/x.rb to spec/x_spec.rb without an app folder' do
     write_files('spec/x_spec.rb' => '', 'spec/lib/x_spec.rb' => '')
+
+    expect(map.specs(['lib/x.rb'])).to eq(['spec/x_spec.rb'])
+  end
+
+  it 'maps lib/x.rb to both minitest names in a project with a test folder' do
+    write_files('test/x_test.rb' => '', 'test/test_x.rb' => '')
+
+    expect(map.specs(['lib/x.rb'])).to eq(['test/test_x.rb', 'test/x_test.rb'])
+  end
+
+  it 'does not take test/test_helper.rb for a spec' do
+    write_files('test/x_test.rb' => '')
+
+    expect(map.specs(['test/test_helper.rb', 'test/x_test.rb'])).to eq(['test/x_test.rb'])
+  end
+
+  it 'keeps to the spec folder in a project that also has a test folder' do
+    write_files('spec/x_spec.rb' => '', 'test/x_test.rb' => '')
 
     expect(map.specs(['lib/x.rb'])).to eq(['spec/x_spec.rb'])
   end

@@ -19,7 +19,7 @@ The same command runs more checks:
 * When you install the [external tools](#external-tools), it looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits.
 * [Two checks of its own](#umarells-own-checks) need nothing installed: `cassettes` looks for credentials recorded in VCR cassettes, and `escapes` lists the suppressions a change adds.
 
-Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices.
+Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices. Both work with RSpec and with minitest.
 
 ## Installation
 

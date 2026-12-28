@@ -22,7 +22,7 @@ mutations:
 ```
 
 * `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
-* `mutations.command`: the RSpec command that runs in each sandbox. Default: `bundle exec rspec`. Umarell adds `--fail-fast --order defined` and the spec files to it.
+* `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
 * `mutations.workers`: how many sandboxes run at the same time. Default: 1.
 * `mutations.copy`: files git ignores that the specs need, copied into each sandbox. Default: none.
 * `mutations.link`: folders git ignores that each sandbox links to instead of copying. Default: none. The specs run against the real folder, so list only folders they do not write to.
@@ -44,11 +44,13 @@ umarell: .umarell.yml: unknown key x
 
 ## RuboCop
 
-When RuboCop finds no configuration in the project or in your home folder, umarell gives it [its own](../config/ruby/rubocop/config.yml). It loads rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder. It enables new cops and wants a rescued exception to be named `error`.
+When RuboCop finds no configuration in the project or in your home folder, umarell gives it [its own](../config/ruby/rubocop/config.yml). It loads rubocop-performance, rubocop-rake, rubocop-rspec, rubocop-minitest, rubocop-factory_bot and rubocop-capybara, plus rubocop-rails and rubocop-rspec_rails when the project has an `app` folder. It enables new cops and wants a rescued exception to be named `error`.
+
+The cops of rubocop-minitest look at the files in a `test` folder and at files named `*_test.rb`. To leave them out, give the project a `.rubocop.yml`: umarell's configuration then steps aside.
 
 A `.rubocop.yml` in a subfolder still applies to that subfolder, and a `--config` in a `.rubocop` options file still wins.
 
-When the project has its own configuration, name the plugins you want under `plugins:`. Umarell installs all seven.
+When the project has its own configuration, name the plugins you want under `plugins:`. Umarell installs all eight.
 
 ## erb_lint
 

@@ -37,6 +37,7 @@ Gem::Specification.new do |s|
   s.add_dependency('rubocop', '>= 1.72.1')
   s.add_dependency('rubocop-capybara', '>= 2.22')
   s.add_dependency('rubocop-factory_bot', '>= 2.27')
+  s.add_dependency('rubocop-minitest', '>= 0.37')
   s.add_dependency('rubocop-performance', '>= 1.24')
   s.add_dependency('rubocop-rails', '>= 2.30')
   s.add_dependency('rubocop-rake', '>= 0.7')

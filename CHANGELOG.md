@@ -1,5 +1,16 @@
 # Changelog
 
+## [5.0.0] - unreleased
+
+### Breaking
+
+- `umarell mutations` runs in a project that keeps minitest tests in a `test` folder and has no `spec` folder: with `bin/rails test --fail-fast` in a Rails application and with `bundle exec minitest` elsewhere, or with `mutations.command`. Such a project was always skipped with `no specs to run the mutants against`, so a run that passed can fail now, when the tests fail in the sandbox before any mutation. A project with a `spec` folder is checked as before.
+- A project without a RuboCop configuration is also analyzed with rubocop-minitest, which checks the files in a `test` folder and those named `*_test.rb`. A project with minitest tests can get new offenses there, so a run that passed can fail now: the test Bundler's gem template writes fails `Minitest/UselessAssertion`. A project with its own configuration is analyzed as before, and loads the cops by naming `rubocop-minitest` under `plugins:`. Requires rubocop-minitest 0.37 or newer, the first release that loads as a RuboCop plugin.
+
+### Added
+
+- `require 'umarell/minitest'` in a test helper records which tests ran which lines, as `umarell/rspec` does for specs.
+
 ## [4.0.0] - 2026-12-28
 
 ### Breaking

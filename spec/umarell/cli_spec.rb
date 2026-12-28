@@ -1533,6 +1533,45 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
     end
   end
 
+  context 'with the mutations subcommand in a project with a test folder' do
+    let(:tools) { Umarell::SUBCOMMANDS.fetch('mutations') }
+
+    before do
+      init_repository
+      write_files('.gitignore' => "/tmp\n", 'lib/tally.rb' => "class Tally\n  def up\n    1\n  end\nend\n",
+                  'test/tally_test.rb' => '', 'test/test_helper.rb' => '')
+      commit_all
+      write_files('lib/tally.rb' => "class Tally\n  def up\n    2\n  end\nend\n")
+    end
+
+    it 'runs minitest on the tests of the changed file' do
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.new, {}, tools) }
+        .to output(%r{Specs: test/tally_test.rb\n.*lib/tally.rb:3 revert 1-line hunk: SURVIVED}m).to_stdout
+      expect(status).to eq(0)
+      expect(Umarell::Command).to have_received(:new)
+        .with('bundle', %w[exec minitest test/tally_test.rb], **in_a_sandbox).at_least(:once)
+    end
+
+    it 'runs bin/rails test with --fail-fast in a Rails application' do
+      FileUtils.mkdir_p(%w[app/models test/models])
+      FileUtils.mv('lib/tally.rb', 'app/models/tally.rb')
+      FileUtils.mv('test/tally_test.rb', 'test/models/tally_test.rb')
+      commit_all
+      write_files('app/models/tally.rb' => "class Tally\n  def up\n    3\n  end\nend\n")
+
+      run_cli(Umarell::Request.for('./'), {}, tools)
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('bin/rails', %w[test --fail-fast test/models/tally_test.rb], **in_a_sandbox).at_least(:once)
+    end
+
+    def in_a_sandbox
+      { environment: include('COVERAGE' => nil), chdir: end_with('/tmp/mutants/1') }
+    end
+  end
+
   context 'with a project folder on disk' do
     it 'leaves vendored gems out of what the file tools analyze' do
       %w[lib vendor/bundle vendor/engines .github].each { |folder| FileUtils.mkdir_p(folder) }
