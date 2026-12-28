@@ -14,7 +14,7 @@ describe Umarell::CLI do
   around do |example|
     Dir.mktmpdir do |dir|
       saved = ENV.to_h
-      ENV.update('HOME' => dir, 'XDG_CONFIG_HOME' => dir)
+      ENV.update('HOME' => dir, 'XDG_CONFIG_HOME' => dir, 'XDG_CACHE_HOME' => File.join(dir, 'caches'))
       FileUtils.touch([File.join(dir, '.rubocop.yml'), File.join(dir, '.reek.yml')])
       Dir.chdir(dir) { example.run }
     ensure
@@ -58,7 +58,7 @@ describe Umarell::CLI do
       ['bundler-audit', %w[check --update an_app]],
       ['brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 an_app]],
       ['rubocop', %w[--force-exclusion --only-recognized-file-types an_app]],
-      ['erb_lint', %w[--allow-no-files an_app]],
+      ['erb_lint', ['--allow-no-files', 'an_app']],
       ['reek', %w[--force-exclusion an_app]]
     ].each { |command| expect(Umarell::Command).to have_received(:new).with(*command) }
   end
@@ -72,6 +72,31 @@ describe Umarell::CLI do
     expect(Umarell::Command).to have_received(:new).with('erb_lint', ['--allow-no-files', 'app/views/a.html.erb'])
     expect(Umarell::Command).to have_received(:new)
       .with('reek', ['--force-exclusion', 'app/a.rb', 'app/views/a.html.erb', 'README.md'])
+  end
+
+  it "gives erb_lint the selected files the project's glob names" do
+    write_files('.erb_lint.yml' => %(glob: "**/*.{html,text}{+*,}.erb"\n))
+
+    run_cli(Umarell::Request.new(files: %w[app/views/a.text.erb app/views/a.html.erb ./index.html.erb README.md]))
+
+    expect(Umarell::Command).to have_received(:new)
+      .with('erb_lint', %w[--allow-no-files app/views/a.text.erb app/views/a.html.erb ./index.html.erb])
+  end
+
+  it 'matches the selected templates with a glob that starts with ./' do
+    write_files('.erb_lint.yml' => %(glob: "./app/views/**/*.erb"\n))
+
+    run_cli(Umarell::Request.new(files: %w[app/views/a.html.erb lib/b.html.erb]))
+
+    expect(Umarell::Command).to have_received(:new).with('erb_lint', %w[--allow-no-files app/views/a.html.erb])
+  end
+
+  it "keeps erb_lint's default glob when .erb_lint.yml does not parse" do
+    write_files('.erb_lint.yml' => "glob: [\n")
+
+    run_cli(Umarell::Request.new(files: %w[app/views/a.text.erb app/views/a.html.erb]))
+
+    expect(Umarell::Command).to have_received(:new).with('erb_lint', %w[--allow-no-files app/views/a.html.erb])
   end
 
   it 'keeps a file name that starts with a dash from being read as an option' do
@@ -1858,7 +1883,8 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
         .with('reek', contain_exactly('--force-exclusion', './lib', './vendor/engines',
                                       './app.rb', './index.html.erb', './README.md'))
       expect(Umarell::Command).to have_received(:new)
-        .with('erb_lint', contain_exactly('--allow-no-files', './lib', './vendor/engines', './index.html.erb'))
+        .with('erb_lint', contain_exactly('--allow-no-files', './lib', './vendor/engines',
+                                          './index.html.erb'))
       expect(Umarell::Command).to have_received(:new)
         .with('rubocop', contain_exactly('--force-exclusion', '--only-recognized-file-types', './lib',
                                          './vendor/engines', './app.rb', './index.html.erb', './README.md'))
@@ -1872,6 +1898,77 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
       expect(Umarell::Command).to have_received(:new)
         .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 ./])
+    end
+
+    it 'leaves the vendored gems out of a glob that reaches them' do
+      vendor_gems_and_set_glob('{app,vendor}/**/*.erb')
+
+      run_cli(Umarell::Request.for('./'))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('erb_lint', ['--allow-no-files', 'app/views/a.html.erb', 'app/views/a.text.erb',
+                           'vendor/engines/e/e.html.erb'])
+    end
+
+    it 'hands erb_lint the folders when the glob starts with **/' do
+      vendor_gems_and_set_glob('**/*.{html,text}{+*,}.erb')
+      FileUtils.touch('notes.text.erb')
+
+      run_cli(Umarell::Request.for('./'))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('erb_lint', contain_exactly('--allow-no-files', './app', './lib', './vendor/engines',
+                                          './index.html.erb', './notes.text.erb'))
+    end
+
+    it 'skips erb_lint when a folder glob names no file' do
+      vendor_gems_and_set_glob('app/assets/**/*.erb')
+
+      expect { run_cli(Umarell::Request.for('./')) }
+        .to output(/^erb_lint +skipped  no supported files$/).to_stdout
+    end
+
+    it 'has erb_lint cache a whole-project run when .umarell.yml asks for it' do
+      write_files('.umarell.yml' => "erb_lint:\n  cache: true\n")
+
+      expect(erb_lint_arguments[2..3]).to match(['--cache-dir', %r{/caches/umarell/erb_lint/\h{64}\z}])
+      expect(erb_lint_arguments(files: ['a.html.erb'], selection: :modified)).not_to include('--cache')
+      expect(erb_lint_arguments(autofix: true)).not_to include('--cache')
+    end
+
+    it "moves erb_lint's cache when a file its RuboCop config inherits changes" do
+      write_files('.umarell.yml' => "erb_lint:\n  cache: true\n", '.rubocop.yml' => "inherit_from: .rubocop_todo.yml\n",
+                  '.rubocop_todo.yml' => '', '.erb_lint.yml' => <<~YAML)
+                    linters:
+                      Rubocop:
+                        enabled: true
+                        rubocop_config:
+                          inherit_from:
+                            - .rubocop.yml
+                  YAML
+
+      expect { write_files('.rubocop_todo.yml' => "Style/StringLiterals:\n  Enabled: false\n") }
+        .to(change { erb_lint_arguments[3] })
+    end
+
+    it 'runs erb_lint without its cache when the cache folder cannot be written' do
+      write_files('.umarell.yml' => "erb_lint:\n  cache: true\n", 'caches' => '')
+
+      expect(erb_lint_arguments).to eq(['--allow-no-files', './'])
+    end
+
+    def erb_lint_arguments(**request)
+      arguments = nil
+      run_cli(Umarell::Request.for('./', **request))
+      expect(Umarell::Command).to have_received(:new).at_least(:once)
+                                                     .with('erb_lint', satisfy { |list| arguments = list })
+      arguments
+    end
+
+    def vendor_gems_and_set_glob(glob)
+      %w[vendor/bundle/gems/g/app/views/v.html.erb app/views/a.html.erb app/views/a.text.erb lib/b.html.erb
+         vendor/engines/e/e.html.erb index.html.erb].each { |path| write_files(path => '') }
+      write_files('.erb_lint.yml' => "glob: \"#{glob}\"\n")
     end
 
     it 'points bundler-audit at the config Rails generates' do

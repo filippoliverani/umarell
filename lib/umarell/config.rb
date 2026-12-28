@@ -23,7 +23,7 @@ module Umarell
   end
 
   # The settings a project commits in .umarell.yml, checked once here
-  Config = Data.define(:limits, :mutations, :failing, :coverage_report) do
+  Config = Data.define(:limits, :mutations, :failing, :coverage_report, :caching) do
     def self.load(project)
       path = File.join(project, self::FILE)
       File.exist?(path) ? parse(YAML.safe_load_file(path) || {}) : new
@@ -37,7 +37,7 @@ module Umarell
 
       new(limits: document.fetch('qlty', {}).fetch('limits', {}).transform_keys(&:to_sym),
           mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)),
-          failing: tools_with(document, 'advisory', false),
+          failing: tools_with(document, 'advisory', false), caching: tools_with(document, 'cache', true),
           **document.fetch('coverage', {}).transform_keys('report' => :coverage_report))
     end
 
@@ -49,7 +49,8 @@ module Umarell
       abort "umarell: #{self::FILE}: #{problem}"
     end
 
-    def initialize(limits: {}, mutations: MutationSettings.new, failing: [], coverage_report: 'coverage/coverage.json')
+    def initialize(limits: {}, mutations: MutationSettings.new, failing: [], coverage_report: 'coverage/coverage.json',
+                   caching: [])
       super
     end
 
@@ -106,6 +107,7 @@ module Umarell
         ) }
       ),
       'cassettes' => Section.new(keys: { 'advisory' => Setting.flag }),
+      'erb_lint' => Section.new(keys: { 'cache' => Setting.flag }),
       'coverage' => Section.new(
         keys: { 'report' => Setting.new('a path', ->(value) { value.is_a?(String) && !value.strip.empty? }) }
       ),

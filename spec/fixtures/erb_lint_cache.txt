@@ -1,0 +1,3 @@
+Cache mode is on
+Cache being created for the first time, skipping prune
+{"metadata":{"erb_lint_version":"0.9.0","ruby_engine":"ruby","ruby_version":"4.0.10","ruby_patchlevel":"0","ruby_platform":"arm64-darwin27"},"files":[{"path":"a.html.erb","offenses":[{"linter":"FinalNewline","message":"Missing a trailing newline at the end of the file.","location":{"start_line":1,"start_column":8,"last_line":1,"last_column":8,"length":0}}]}],"summary":{"offenses":1,"inspected_files":1,"corrected":0}}

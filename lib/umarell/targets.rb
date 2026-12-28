@@ -2,6 +2,7 @@
 
 require_relative 'changes'
 require_relative 'config'
+require_relative 'erb_lint_glob'
 require_relative 'project_files'
 require_relative 'spec_map'
 
@@ -27,6 +28,8 @@ module Umarell
 
   # One function per kind of target a tool row can name
   module Targets
+    # The default glob of erb_lint, for File.fnmatch? on a whole path
+    TEMPLATES = '*.html{+*,}.erb'
     WORKFLOWS = '.github/workflows/*.{yml,yaml}'
     AUTOMATION = [WORKFLOWS, '.github/dependabot.{yml,yaml}', '.github/actions/**/action.{yml,yaml}'].freeze
 
@@ -34,6 +37,31 @@ module Umarell
 
     def files(pattern = '*')
       ->(request) { Target.of(request.paths(pattern)) }
+    end
+
+    # The files the project's glob names, matched as erb_lint does, or its default. Erb_lint globs inside a folder
+    def templates(request)
+      glob = ErbLintGlob.pattern
+      return Target.of(request.paths(TEMPLATES)) unless glob
+      return Target.of(anchored_templates(request.project, glob)) if anchored?(request, glob)
+
+      Target.of(request.paths('*').select { |path| File.directory?(path) || template?(path, glob) })
+    end
+
+    # True when the project is handed over folder by folder, and the glob would not match inside each
+    def anchored?(request, glob)
+      request.whole_project? && request.vendored? && !glob.start_with?('**/')
+    end
+
+    # The files themselves, because erb_lint applies a glob inside each folder it is given
+    def anchored_templates(project, glob)
+      gems = File.expand_path('vendor/bundle', project)
+      paths = Dir.glob(glob, base: project).map { |path| File.expand_path(path, project) }
+      relative(paths.select { |path| File.file?(path) && !path.start_with?("#{gems}/") })
+    end
+
+    def template?(path, glob)
+      File.fnmatch?(glob.delete_prefix('./'), relative([path]).first, File::FNM_PATHNAME | File::FNM_EXTGLOB)
     end
 
     # The whole project, whatever files are selected

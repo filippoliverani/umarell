@@ -14,6 +14,8 @@ qlty:
     complexity_per_1000_lines: 117.0
 cassettes:
   advisory: false
+erb_lint:
+  cache: true
 coverage:
   report: tmp/coverage/coverage.json
 mutations:
@@ -27,6 +29,7 @@ mutations:
 
 * `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
 * `cassettes.advisory`: `false` makes a `cassettes` finding fail the run. Default: `true`, which lists the findings and leaves the exit status alone.
+* `erb_lint.cache`: `true` has erb_lint keep its results between whole-project runs. Default: `false`. [erb_lint](#erb_lint) says where the cache is and when a result in it can be wrong.
 * `coverage.report`: the file `umarell coverage` reads, the one undercover's SimpleCov formatter writes. Default: `coverage/coverage.json`. Set it when the project changes `SimpleCov.coverage_dir`. A relative path starts at the project's root directory. A `--simplecov` in a `.undercover` file does not change it.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
 * `mutations.workers`: how many sandboxes run at the same time. Default: 1.
@@ -79,7 +82,22 @@ A project without an `app` folder keeps reek's defaults.
 
 ## erb_lint
 
-With `-m`, `--changed`, a file or several targets, umarell picks the files with erb_lint's default glob and ignores a `glob` set in `.erb_lint.yml`.
+With `-m`, `--changed`, a file or several targets, umarell gives erb_lint the selected files that match the `glob` of `.erb_lint.yml`, and those that match erb_lint's default, `**/*.html{+*,}.erb`, when the file sets none. It reads the key from `.erb_lint.yml` itself: erb_lint does not take `glob` from a file named in `inherit_from`.
+
+On the whole project erb_lint applies the `glob` itself. In a project with a `vendor/bundle` folder umarell keeps the gems out. A `glob` that starts with `**/` is applied inside each top-level folder. For any other `glob`, such as `app/views/**/*.erb`, umarell names the files it matches outside `vendor/bundle`, and when it matches none, erb_lint is skipped. Start a `glob` that takes in most of the project with `**/`, so the files are not named one by one.
+
+With `erb_lint.cache: true` in `.umarell.yml`, a whole-project run without `-a` has erb_lint cache its results, so the next run lints only the templates that changed. The cache is in `umarell/erb_lint` under `$XDG_CACHE_HOME`, or under `~/.cache`, never in the project. When umarell cannot create that folder, erb_lint runs without the cache. Runs on a selection of files do not use it, because erb_lint removes from a cache every result the run did not need.
+
+The cache is off by default because erb_lint's key for a result leaves out the template's path. When a linter has an `exclude` or a setting that depends on the path, a template can get the result of an identical one elsewhere, or the one it had before it was moved, and pass with an offense. Turn the cache on only when no linter in `.erb_lint.yml` treats paths differently.
+
+A new cache starts when one of these changes: the lockfile, the Ruby version, `.erb_lint.yml`, a file it reaches through `inherit_from`, `require`, `config_file_path` or `better_html_config`, or a custom linter in `.erb_linters`. Umarell does not see these changes, and a result from before them can be stale:
+
+* a file that one of the required Ruby files requires in turn
+* a file named in `inherit_from` by a glob or a URL
+* gems that changed while the lockfile did not, as when erb_lint runs outside a bundle
+* a RuboCop configuration in your home folder
+
+After one of them, delete the `umarell/erb_lint` folder. Umarell never removes old caches, so delete it to free the space too. In CI, keep that folder between jobs to have the cache there.
 
 ## Brakeman
 

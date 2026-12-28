@@ -10,11 +10,14 @@
 - `-m` and `--changed` run the tools when the change only deletes files. Brakeman reports what the deletion causes in a Rails application, `qlty` checks the limits the project has, and the other tools are skipped, each with its reason. Such a change printed `no modified files` or `no changed files` and ran no tool, so a run that passed can fail now. In the JSON document `tools` then lists every tool where it was empty. With no file modified and none deleted, the line and the empty document are as before.
 - Brakeman takes its confidence level from `:min_confidence:` in `config/brakeman.yml` when the file sets it. Umarell passed `-w2` over it. A project that sets 2 there gets the weak warnings too, so a run that passed can fail now. Without the setting nothing changes.
 - zizmor also audits `.github/dependabot.yml` and the composite actions under `.github/actions`. It read only the workflows, so a run that passed can fail now. A project with a dependabot file and no workflow is no longer skipped.
+- With `-m`, `--changed`, a file or several targets, erb_lint gets the selected files that match the `glob` of `.erb_lint.yml`. Umarell picked them with erb_lint's default pattern whatever the file said. A project whose `glob` names more than `*.html.erb` gets those files linted too, so a run that passed can fail now. Without a `glob` nothing changes.
+- In a project with a `vendor/bundle` folder, erb_lint honors a `glob` in `.erb_lint.yml` that starts with a folder name, such as `app/views/**/*.erb`. It matched nothing there and the check passed. Those templates are linted now, so a run that passed can fail.
 
 ### Added
 
 - `require 'umarell/minitest'` in a test helper records which tests ran which lines, as `umarell/rspec` does for specs.
 - `cassettes.advisory: false` in `.umarell.yml` makes a `cassettes` finding fail the run, in every format and for every selection of files. Without it `cassettes` is advisory, as before.
+- `erb_lint.cache: true` in `.umarell.yml` has erb_lint cache its results on a whole-project run without `-a`, in `umarell/erb_lint` under `$XDG_CACHE_HOME` or `~/.cache`. A second run lints only the templates that changed. [Configuration](docs/configuration.md#erb_lint) says when a cached result can be wrong.
 - `coverage.report` in `.umarell.yml` names the SimpleCov report `umarell coverage` reads, for a project that changed `SimpleCov.coverage_dir`. Default: `coverage/coverage.json`.
 
 ### Changed

@@ -7,6 +7,7 @@ require_relative 'bundler_audit_config'
 require_relative 'cassettes'
 require_relative 'command'
 require_relative 'coverage'
+require_relative 'erb_lint_cache'
 require_relative 'escapes'
 require_relative 'mutations'
 require_relative 'outcome'
@@ -44,8 +45,8 @@ module Umarell
     Tool.new(name: 'rubocop', options: %w[--force-exclusion --only-recognized-file-types],
              command_options: RubocopDefaults.method(:command_options), autofix_options: ['-a'],
              json_options: %w[--format json --no-display-cop-names], parser: Parsers.method(:rubocop)),
-    Tool.new(name: 'erb_lint', options: ['--allow-no-files'], autofix_options: ['-a'],
-             targets: Targets.files('*.html{+*,}.erb'), json_options: %w[--format json],
+    Tool.new(name: 'erb_lint', options: ['--allow-no-files'], config_options: ErbLintCache.method(:options),
+             autofix_options: ['-a'], targets: Targets.method(:templates), json_options: %w[--format json],
              parser: Parsers.method(:erb_lint)),
     Tool.new(name: 'reek', options: ['--force-exclusion'], config_options: ReekDefaults.method(:options),
              json_options: %w[--format json], parser: Parsers.method(:reek)),

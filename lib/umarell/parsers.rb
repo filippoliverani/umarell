@@ -22,8 +22,10 @@ module Umarell
       end
     end
 
+    # With its cache on, erb_lint prints text before the document
     def erb_lint(output)
-      JSON.parse(output).fetch('files').flat_map { |file| erb_lint_file(file) }
+      document = output.lines.drop_while { |line| !line.start_with?('{') }.join
+      JSON.parse(document).fetch('files').flat_map { |file| erb_lint_file(file) }
     end
 
     def erb_lint_file(file)

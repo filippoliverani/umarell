@@ -29,6 +29,13 @@ describe Umarell::Parsers do
     )
   end
 
+  it 'reads erb_lint offenses after the lines its cache prints' do
+    expect(described_class.erb_lint(fixture('erb_lint_cache.txt'))).to eq(
+      [Umarell::Offense.new(tool: 'erb_lint', file: 'a.html.erb', line: 1, rule: 'FinalNewline',
+                            message: 'Missing a trailing newline at the end of the file.')]
+    )
+  end
+
   it 'reads reek smells' do
     expect(described_class.reek(fixture('reek.json'))).to include(
       Umarell::Offense.new(tool: 'reek', file: 'b.rb', line: 3, rule: 'NilCheck', message: 'A#m performs a nil-check')
