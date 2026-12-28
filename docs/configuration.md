@@ -12,6 +12,8 @@ qlty:
     smells: 197
     debt_minutes: 18150
     complexity_per_1000_lines: 117.0
+cassettes:
+  advisory: false
 mutations:
   command: bin/rspec
   workers: 8
@@ -22,6 +24,7 @@ mutations:
 ```
 
 * `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
+* `cassettes.advisory`: `false` makes a `cassettes` finding fail the run. Default: `true`, which lists the findings and leaves the exit status alone.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
 * `mutations.workers`: how many sandboxes run at the same time. Default: 1.
 * `mutations.copy`: files git ignores that the specs need, copied into each sandbox. Default: none.
@@ -58,4 +61,8 @@ With `-m`, `--changed`, a file or several targets, umarell picks the files with 
 
 ## Brakeman
 
-Umarell passes `-w2`, so Brakeman reports the warnings it has high or medium confidence in and leaves out the weak ones. It also passes `-o /dev/stdout`, so it can read the report. Brakeman then does not write the files that `:output_files:` names in `config/brakeman.yml`.
+Umarell passes `-w2` unless `config/brakeman.yml` sets `:min_confidence:`, so by default Brakeman reports the warnings it has high or medium confidence in. In the file 0 keeps high only, 1 is the default umarell brings and 2 adds the weak ones. Umarell also passes `-o /dev/stdout`, so it can read the report. Brakeman then does not write the files that `:output_files:` names in `config/brakeman.yml`.
+
+Brakeman reads `config/brakeman.yml` by itself. Put what narrows the scan there, such as `:only_files:` and `:skip_files:`. With no warning left outside the selected files, a run under `-m`, `--changed` or targets scans once and does not scan the base.
+
+When git ignores `Gemfile.lock`, the base has none, and umarell scans the base with the lockfile the project has now. A gem whose version changed there does not add a warning under a selection. `umarell --only brakeman` lists every warning on the lockfile.

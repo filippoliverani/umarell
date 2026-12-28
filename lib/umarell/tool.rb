@@ -23,6 +23,11 @@ module Umarell
 
     alias_method :advisory?, :advisory
 
+    # The tool as the project's settings want it: an advisory one fails the run when they say so
+    def configured(config)
+      with(advisory: advisory && !config.failing.include?(name))
+    end
+
     # What happened to this tool for the request, and how long it took. The block takes what its analysis says about
     # its progress
     def run(request, &)

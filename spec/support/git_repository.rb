@@ -30,6 +30,12 @@ module GitRepository
     `git status --short`.lines.map(&:chomp).sort
   end
 
+  # Umarell's own git commands for a spec that stubs them. Ask for it before the stub replaces Command.new
+  def real_git
+    command = Umarell::Command.method(:new)
+    ->(arguments, options) { command.call('git', arguments, **options).run }
+  end
+
   def git(*)
     system('git', *IDENTITY, *, exception: true)
   end

@@ -33,12 +33,12 @@ module Umarell
       files.empty? && selection == :project
     end
 
-    # True when a selection of files was asked for and it holds nothing a tool can check
+    # True when a selection of files was asked for and it holds nothing, neither a file to check nor a deleted file
+    # whose absence a tool that works on the whole project could report
     def nothing_selected?
-      files.empty? && selection != :project && !limits_deleted?
+      files.empty? && selection != :project && deleted.empty?
     end
 
-    # True when the selection deleted .umarell.yml, the one deleted file a tool has something to say about
     def limits_deleted?
       deleted.include?(Config::FILE)
     end

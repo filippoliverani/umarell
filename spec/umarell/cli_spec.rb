@@ -56,7 +56,7 @@ describe Umarell::CLI do
 
     [
       ['bundler-audit', %w[check --update an_app]],
-      ['brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout an_app]],
+      ['brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 an_app]],
       ['rubocop', %w[--force-exclusion --only-recognized-file-types an_app]],
       ['erb_lint', %w[--allow-no-files an_app]],
       ['reek', %w[--force-exclusion an_app]]
@@ -87,7 +87,7 @@ describe Umarell::CLI do
       .to output(/^bundler-audit +skipped  Gemfile\.lock is not among the selected files$/).to_stdout
     expect(Umarell::Command).not_to have_received(:new).with('bundler-audit', anything)
     expect(Umarell::Command).to have_received(:new)
-      .with('brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout -f json ./])
+      .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 -f json ./])
   end
 
   it 'skips a tool when no selected file is supported' do
@@ -364,9 +364,21 @@ describe Umarell::CLI do
 
     it 'says so and runs no tool when nothing changed' do
       expect { run_cli(Umarell::Request.new(selection: :changed)) }.to output("umarell: no changed files\n").to_stdout
-      expect { run_cli(Umarell::Request.new(selection: :changed, deleted: ['a.rb'])) }
-        .to output("umarell: no changed files\n").to_stdout
       expect(Umarell::Command).not_to have_received(:new)
+    end
+
+    it 'runs the tools when a change only deletes files' do
+      deletion = Umarell::Request.new(selection: :changed, deleted: ['a.rb'])
+      status = nil
+
+      expect { status = run_cli(deletion) }.to output(
+        match(/^brakeman +skipped  not a Rails application: no app folder$/)
+          .and(match(/^rubocop +skipped  no supported files$/)).and(match(/\A(?!.*no changed files)/m))
+      ).to_stdout
+      expect(status).to eq(0)
+      tools = document { run_cli(deletion.with(format: :json)) }.fetch('tools')
+      expect(tools.map { |tool| tool.fetch('status') }.uniq).to eq(['skipped'])
+      expect(tools.map { |tool| tool.fetch('name') }).to include('brakeman', 'qlty')
     end
 
     it 'runs the file tools on the files changed since --base' do
@@ -419,7 +431,7 @@ describe Umarell::CLI do
         app/controllers/users_controller.rb:8: (SQL) Possible SQL injection
       OUTPUT
       expect(Umarell::Command).to have_received(:new)
-        .with('brakeman', %w[-w2 -q --no-pager --no-summary -o /dev/stdout -f json ./])
+        .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 -f json ./])
     end
 
     it 'passes brakeman when its warnings are in other files' do
@@ -438,6 +450,173 @@ describe Umarell::CLI do
       expect { status = run_cli(request, 'brakeman' => success.with(status: 7, stdout: report)) }
         .to output(%r{^app/models/broken\.rb:3 :: parse error$}).to_stdout
       expect(status).to eq(1)
+    end
+  end
+
+  context 'with brakeman on what a change causes in other files' do
+    let(:request) do
+      Umarell::Request.new(rails: true, only: ['brakeman'], selection: :changed, format: :json,
+                           files: ['app/controllers/application_controller.rb'])
+    end
+    let(:in_the_view) { warning_in('app/views/users/show.html.erb') }
+    let(:in_the_model) { warning_in('app/models/user.rb') }
+    let(:view_offense) do
+      { 'tool' => 'brakeman', 'file' => 'app/views/users/show.html.erb', 'line' => 1,
+        'rule' => 'CrossSiteScripting', 'message' => 'Unescaped parameter value' }
+    end
+
+    before do
+      init_repository
+      commit_all
+    end
+
+    it 'lists a warning in another file that the base does not have' do
+      scans = scans(working: [in_the_model, in_the_view], base: [in_the_model])
+
+      expect(status_and_offenses(request, scans)).to eq([1, [view_offense]])
+    end
+
+    it 'does not take a warning whose line moved for a new one' do
+      scans = scans(working: [in_the_model.merge('line' => 9)], base: [in_the_model])
+
+      expect(status_and_offenses(request, scans)).to eq([0, []])
+    end
+
+    it 'lists the second of two warnings that read the same when the base has one' do
+      scans = scans(working: [in_the_model, in_the_model.merge('line' => 30)], base: [in_the_model])
+
+      expect(status_and_offenses(request, scans)).to match([1, [a_hash_including('line' => 30)]])
+    end
+
+    it 'scans the base with the ignore file the base has' do
+      write_files('config/brakeman.ignore' => '{"ignored_warnings":[{"fingerprint":"f53d"}]}')
+      commit_all
+      write_files('config/brakeman.ignore' => '{"ignored_warnings":[]}')
+      ignored = nil
+      scan = lambda do |arguments, _options|
+        next report_of([in_the_model]) if arguments.last == './'
+
+        ignored = File.read(File.join(arguments.last, 'config/brakeman.ignore'))
+        report_of([])
+      end
+
+      expect(status_and_offenses(request, 'brakeman' => scan, 'git' => real_git))
+        .to match([1, [a_hash_including('file' => 'app/models/user.rb')]])
+      expect(ignored).to eq('{"ignored_warnings":[{"fingerprint":"f53d"}]}')
+    end
+
+    it 'does not take a warning on a lockfile git ignores for a new one' do
+      write_files('.gitignore' => "Gemfile.lock\n")
+      commit_all
+      write_files('Gemfile.lock' => 'rails 4')
+
+      expect(status_and_offenses(request, lockfile_scans)).to eq([0, []])
+    end
+
+    it 'lists a warning on a lockfile the change adds' do
+      write_files('Gemfile.lock' => 'rails 4')
+
+      expect(status_and_offenses(request, lockfile_scans)).to match([1, [a_hash_including('file' => 'Gemfile.lock')]])
+    end
+
+    it 'scans the base with its own lockfile when the change makes git ignore it' do
+      write_files('Gemfile.lock' => 'rails 8')
+      commit_all
+      git('rm', '--quiet', '--cached', 'Gemfile.lock')
+      write_files('.gitignore' => "Gemfile.lock\n", 'Gemfile.lock' => 'rails 4')
+
+      expect(status_and_offenses(request, lockfile_scans)).to match([1, [a_hash_including('file' => 'Gemfile.lock')]])
+    end
+
+    it 'looks for what a deleted file caused' do
+      deletion = request.with(files: [], deleted: ['config/application.rb'], selection: :modified)
+
+      expect(status_and_offenses(deletion, scans(working: [in_the_view], base: []))).to eq([1, [view_offense]])
+    end
+
+    it 'scans the base only when a warning is in another file' do
+      selected = warning_in('app/controllers/application_controller.rb')
+
+      run_cli(request, scans(working: [selected], base: []))
+
+      expect(Umarell::Command).to have_received(:new).with('brakeman', anything).once
+    end
+
+    it 'takes every warning for new when the base holds no application' do
+      no_application = success.with(status: 4, stderr: "Please supply the path to a Rails application\n")
+
+      expect(status_and_offenses(request, scans(working: [in_the_view], base_scan: no_application)))
+        .to eq([1, [view_offense]])
+    end
+
+    it 'fails when the scan of the base prints no report' do
+      broken = success.with(status: 1, stderr: "brakeman crashed\n")
+      status = nil
+
+      expect { status = run_cli(request.with(format: :text), scans(working: [in_the_view], base_scan: broken)) }
+        .to output(/brakeman crashed\n.*^brakeman +failed/m).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it 'keeps the selected files warnings and passes without a base' do
+      git('branch', '-m', 'work')
+      scans = scans(working: [in_the_view], base: [])
+
+      expect(status_and_offenses(request, scans)).to eq([0, []])
+      expect { run_cli(request.with(format: :text, verbose: true), scans) }.to output(
+        include('umarell: brakeman warnings in other files not compared, no base to compare with: ' \
+                "git knows none of origin/HEAD, origin/main, main: 1\n")
+      ).to_stdout
+    end
+
+    it 'fails without a base under --strict' do
+      git('branch', '-m', 'work')
+
+      expect(run_cli(request.with(strict: true), scans(working: [in_the_view], base: []))).to eq(1)
+    end
+
+    it 'gives the scan of the base the confidence level the base asks for' do
+      write_files('config/brakeman.yml' => ":min_confidence: 0\n")
+      commit_all
+      FileUtils.rm('config/brakeman.yml')
+
+      run_cli(request, { **scans(working: [in_the_model]), 'git' => real_git })
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 -f json ./])
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', ['-q', '--no-pager', '--no-summary', '-o', '/dev/stdout', '-f', 'json',
+                           a_string_including('umarell-base')])
+    end
+
+    def status_and_offenses(request, results)
+      status = nil
+      offenses = document { status = run_cli(request, results) }.fetch('offenses')
+      [status, offenses]
+    end
+
+    def warning_in(file)
+      JSON.parse(fixture('brakeman_rendered.json')).fetch('warnings').find { |warning| warning.fetch('file') == file }
+    end
+
+    def scans(working:, base: [], base_scan: report_of(base))
+      { 'brakeman' => ->(arguments, _options) { arguments.last == './' ? report_of(working) : base_scan } }
+    end
+
+    # Scans that warn about the lockfile of the folder they are given when it holds rails 4
+    def lockfile_scans
+      { 'brakeman' => ->(arguments, _options) { report_of(lockfile_warnings(arguments.last)) }, 'git' => real_git }
+    end
+
+    def lockfile_warnings(folder)
+      lockfile = File.join(folder, 'Gemfile.lock')
+      return [] unless File.file?(lockfile) && File.read(lockfile) == 'rails 4'
+
+      [in_the_model.merge('file' => 'Gemfile.lock')]
+    end
+
+    def report_of(warnings)
+      success.with(status: warnings.empty? ? 0 : 3, stdout: JSON.generate('warnings' => warnings, 'errors' => []))
     end
   end
 
@@ -927,6 +1106,16 @@ describe Umarell::CLI do
       expect(status).to eq(1)
     end
 
+    it 'checks the whole tree when a change only deletes files' do
+      write_files('.umarell.yml' => "qlty:\n  limits:\n    smells: 1\n")
+      deletion = Umarell::Request.for('./', only: ['qlty'], deleted: ['a.rb'], selection: :modified)
+      status = nil
+
+      expect { status = run_cli(deletion, qlty) }
+        .to output(/Smells: 6, the limit is 1 \(5 over\)\n.*^qlty +failed/m).to_stdout
+      expect(status).to eq(1)
+    end
+
     it 'skips qlty with --changed when .umarell.yml sets no limit' do
       expect { run_cli(Umarell::Request.for('./', only: ['qlty'], files: ['a.rb'], selection: :changed)) }
         .to output(/^qlty +skipped  no limit set in \.umarell\.yml$/).to_stdout
@@ -1096,6 +1285,26 @@ describe Umarell::CLI do
 
       expect(offenses_of(request.with(project: 'app')))
         .to match([a_hash_including('file' => 'a.yml', 'rule' => 'credential-header')])
+    end
+
+    it 'fails the run on a finding when .umarell.yml says cassettes is not advisory' do
+      write_files('.umarell.yml' => "cassettes:\n  advisory: false\n")
+      write_cassette('spec/cassettes/a.yml', sent: { 'Authorization' => ['Bearer abc123'] })
+      failing = Umarell::Request.for('./', only: ['cassettes'])
+      selected = failing.with(files: ['spec/cassettes/a.yml'], selection: :changed)
+      status = nil
+
+      expect { status = run_cli(failing) }
+        .to output(/Cassette offenses: 1\n.*^cassettes  failed  0\.0s$/m).to_stdout
+      expect(status).to eq(1)
+      expect { run_cli(failing.with(format: :github)) }
+        .to output(%r{^::error file=spec/cassettes/a\.yml}).to_stdout
+      expect { status = run_cli(selected.with(format: :compact)) }.to output(/cassettes: failed/).to_stdout
+      expect(status).to eq(1)
+      expect(run_cli(selected.with(selection: :modified))).to eq(1)
+      expect(run_cli(selected.with(selection: :targets))).to eq(1)
+      expect(document { run_cli(failing.with(format: :json)) }.fetch('tools'))
+        .to eq([{ 'name' => 'cassettes', 'status' => 'failed', 'seconds' => 0.0 }])
     end
 
     # Writes a cassette of one exchange: its URI, its sent and received headers, and its status code
@@ -1588,6 +1797,15 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
         .with('rubocop', contain_exactly('--force-exclusion', '--only-recognized-file-types', './lib',
                                          './vendor/engines', './app.rb', './index.html.erb', './README.md'))
       expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
+    it 'keeps -w2 when config/brakeman.yml sets something else' do
+      write_files('config/brakeman.yml' => ":output_files:\n  - tmp/brakeman.html\n")
+
+      run_cli(Umarell::Request.new(rails: true))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 ./])
     end
 
     it "runs rubocop with umarell's config when the project has none" do

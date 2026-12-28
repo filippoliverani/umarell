@@ -1,6 +1,6 @@
 # Umarell's own checks
 
-`cassettes` and `escapes` are part of umarell and need nothing installed. Both are advisory: they print what they found and leave the exit status alone. Neither has a configuration file. To leave one out, run `umarell --except cassettes`.
+`cassettes` and `escapes` are part of umarell and need nothing installed. Both are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
 
 Both need a git repository, except `cassettes` when you name the files to check.
 

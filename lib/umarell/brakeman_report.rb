@@ -10,18 +10,40 @@ module Umarell
       [warning.fetch('file'), *(warning['render_path'] || []).map { |step| step['file'] }]
     end
 
+    # The report of a folder that holds no application
+    def self.none = new('warnings' => [], 'errors' => [])
+
     def initialize(report)
       @report = report
     end
 
-    # The report with only the warnings these files take part in
-    def within(files)
-      warnings = @report.fetch('warnings').select { |warning| files.intersect?(PLACES.call(warning)) }
-      self.class.new(@report.merge('warnings' => warnings))
+    def split(files)
+      warnings.partition { |warning| files.intersect?(PLACES.call(warning)) }.map { |part| with(part) }
     end
 
+    # The report with only the warnings the other one lacks. Brakeman's fingerprint leaves the line out, and a
+    # warning the other has once accounts for one here
+    def since(other)
+      allowance = Hash.new(0).merge(other.fingerprints.tally)
+      with(warnings.select { |warning| (allowance[warning.fetch('fingerprint')] -= 1).negative? })
+    end
+
+    def +(other)
+      self.class.new(@report.merge('warnings' => warnings + other.warnings, 'notes' => notes + other.notes))
+    end
+
+    def noting(remark)
+      empty? ? self : self.class.new(@report.merge('notes' => "umarell: #{remark}: #{warnings.size}\n"))
+    end
+
+    def cleared = with([])
+
+    def empty? = warnings.empty?
+
+    def notes = @report.fetch('notes', '')
+
     def offenses
-      @report.fetch('warnings').map do |warning|
+      warnings.map do |warning|
         file, line, rule, message = warning.fetch_values('file', 'line', 'check_name', 'message')
         Offense.new(tool: 'brakeman', file:, line:, rule:, message:)
       end
@@ -31,5 +53,15 @@ module Umarell
     def to_s
       [*offenses, *@report.fetch('errors').map { |error| error.fetch('error') }].map { |line| "#{line}\n" }.join
     end
+
+    protected
+
+    def warnings = @report.fetch('warnings')
+
+    def fingerprints = warnings.map { |warning| warning.fetch('fingerprint') }
+
+    private
+
+    def with(warnings) = self.class.new(@report.merge('warnings' => warnings))
   end
 end

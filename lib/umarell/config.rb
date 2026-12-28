@@ -23,7 +23,7 @@ module Umarell
   end
 
   # The settings a project commits in .umarell.yml, checked once here
-  Config = Data.define(:limits, :mutations) do
+  Config = Data.define(:limits, :mutations, :failing) do
     def self.load(project)
       path = File.join(project, self::FILE)
       File.exist?(path) ? parse(YAML.safe_load_file(path) || {}) : new
@@ -36,14 +36,19 @@ module Umarell
       refuse(problem) if problem
 
       new(limits: document.fetch('qlty', {}).fetch('limits', {}).transform_keys(&:to_sym),
-          mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)))
+          mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)),
+          failing: tools_with(document, 'advisory', false))
+    end
+
+    def self.tools_with(document, key, value)
+      document.select { |_tool, section| section[key] == value }.keys
     end
 
     def self.refuse(problem)
       abort "umarell: #{self::FILE}: #{problem}"
     end
 
-    def initialize(limits: {}, mutations: MutationSettings.new)
+    def initialize(limits: {}, mutations: MutationSettings.new, failing: [])
       super
     end
 
@@ -73,6 +78,8 @@ module Umarell
 
   # One value .umarell.yml may hold
   Setting = Data.define(:description, :check) do
+    def self.flag = new('true or false', ->(value) { [true, false].include?(value) })
+
     def problem(value, name)
       "#{name} is not #{description}" unless check.call(value)
     end
@@ -97,6 +104,7 @@ module Umarell
           keys: %w[smells debt_minutes complexity_per_1000_lines].to_h { |limit| [limit, Config::NUMBER] }
         ) }
       ),
+      'cassettes' => Section.new(keys: { 'advisory' => Setting.flag }),
       'mutations' => Section.new(
         keys: {
           'command' => Config::COMMAND,

@@ -154,13 +154,15 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 
 `--changed` adds the files your branch committed since it left the base. The base is `origin/HEAD`, else `origin/main`, else `main`. On a stacked branch, name the branch below yours with `--base`. `-m` and `--changed` do not go together.
 
-`--base` without `--changed` does not choose the files. It names the base for `smells` and `escapes`, and for trufflehog on a whole project.
+`--base` without `--changed` does not choose the files. It names the base for `smells`, `escapes` and brakeman's comparison, and for trufflehog on a whole project.
 
 With `-m`, `--changed`, a file or several targets, the tools get only the files they support. Three of them work on the whole project:
 
 * bundler-audit runs when `Gemfile.lock` is among the selected files, and is skipped otherwise.
-* brakeman scans the whole application and lists, one per line, the warnings located in the selected files, and those in a view when brakeman reports that a selected file renders it. It can pass when a selected file causes a warning in another file, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. `umarell --only brakeman` prints the full report, with every warning. A file brakeman cannot parse fails the run, selected or not.
+* brakeman scans the whole application and lists, one per line, the warnings located in the selected files, and those in a view when brakeman reports that a selected file renders it. It also lists the warnings in other files that the base does not have: what the change causes elsewhere, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. For that it scans the base too, with the ignore file the base has, and only when the application has a warning outside the selected files. Without a base it compares nothing, and fails with `--strict`. `umarell --only brakeman` prints the full report, with every warning. A file brakeman cannot parse fails the run, selected or not.
 * qlty checks the whole project against its limits, because a change has to leave the project within them.
+
+When the change only deletes files, `-m` and `--changed` still run: brakeman and qlty check what the deletion leaves, and the tools that work on files are skipped.
 
 Whenever bundler-audit runs, it first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 
@@ -203,11 +205,11 @@ Commands, each with its own --help:
 
 ### Exit status
 
-* `0`: no tool failed, or `-m`, `--changed` or the targets hold no files.
+* `0`: no tool failed. Also when `-m`, `--changed` or the targets hold no files and the change deleted none: no tool runs then.
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 * `130`: you stopped the run with ctrl-c.
 
-A skipped tool does not fail the run, and neither does an advisory one: `smells`, `cassettes` and `escapes` print what they found and leave the exit status alone. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
+A skipped tool does not fail the run, and neither does an advisory one: `smells` and `escapes` print what they found and leave the exit status alone, and so does `cassettes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
 
 The subcommands have [their own statuses](docs/specs.md).
 
@@ -243,7 +245,7 @@ To confirm that a secret is live, trufflehog sends it to the service it belongs 
 
 ### Umarell's own checks
 
-These need nothing installed. Both are advisory. [Umarell's own checks](docs/checks.md) lists what each one reports.
+These need nothing installed. Both are advisory, and `cassettes` can be set to fail the run. [Umarell's own checks](docs/checks.md) lists what each one reports.
 
 | Check | Looks for | Configuration file |
 | --- | --- | --- |

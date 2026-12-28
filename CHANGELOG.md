@@ -6,10 +6,14 @@
 
 - `umarell mutations` runs in a project that keeps minitest tests in a `test` folder and has no `spec` folder: with `bin/rails test --fail-fast` in a Rails application and with `bundle exec minitest` elsewhere, or with `mutations.command`. Such a project was always skipped with `no specs to run the mutants against`, so a run that passed can fail now, when the tests fail in the sandbox before any mutation. A project with a `spec` folder is checked as before.
 - A project without a RuboCop configuration is also analyzed with rubocop-minitest, which checks the files in a `test` folder and those named `*_test.rb`. A project with minitest tests can get new offenses there, so a run that passed can fail now: the test Bundler's gem template writes fails `Minitest/UselessAssertion`. A project with its own configuration is analyzed as before, and loads the cops by naming `rubocop-minitest` under `plugins:`. Requires rubocop-minitest 0.37 or newer, the first release that loads as a RuboCop plugin.
+- With `-m`, `--changed`, a file or several targets, brakeman also lists the warnings in other files that the base does not have, and fails on them: what a selected file causes elsewhere, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. It scans the base only when the application has a warning outside the selected files, with the ignore file and the `config/brakeman.yml` the base has. The base is the one `smells` uses, with `-m` too. A run that passed can fail now. Without a base the warnings in other files are not compared and a line on standard error counts them, and with `--strict` brakeman fails.
+- `-m` and `--changed` run the tools when the change only deletes files. Brakeman reports what the deletion causes in a Rails application, `qlty` checks the limits the project has, and the other tools are skipped, each with its reason. Such a change printed `no modified files` or `no changed files` and ran no tool, so a run that passed can fail now. In the JSON document `tools` then lists every tool where it was empty. With no file modified and none deleted, the line and the empty document are as before.
+- Brakeman takes its confidence level from `:min_confidence:` in `config/brakeman.yml` when the file sets it. Umarell passed `-w2` over it. A project that sets 2 there gets the weak warnings too, so a run that passed can fail now. Without the setting nothing changes.
 
 ### Added
 
 - `require 'umarell/minitest'` in a test helper records which tests ran which lines, as `umarell/rspec` does for specs.
+- `cassettes.advisory: false` in `.umarell.yml` makes a `cassettes` finding fail the run, in every format and for every selection of files. Without it `cassettes` is advisory, as before.
 
 ## [4.0.0] - 2026-12-28
 
