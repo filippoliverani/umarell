@@ -1,9 +1,9 @@
 # frozen_string_literal: true
 
-require 'digest'
 require 'fileutils'
 require 'yaml'
 
+require_relative 'cache_folder'
 require_relative 'erb_lint_glob'
 
 module Umarell
@@ -19,25 +19,19 @@ module Umarell
     def options(request)
       return [] unless request.config.caching.include?('erb_lint') && request.whole_project? && !request.autofix?
 
-      folder = File.join(home, 'umarell', 'erb_lint', fingerprint(request.project))
+      folder = CacheFolder.path('erb_lint', inputs(request.project))
       FileUtils.mkdir_p(folder)
       ['--cache', '--cache-dir', folder]
     rescue SystemCallError, ArgumentError
       []
     end
 
-    def home
-      folder = ENV.fetch('XDG_CACHE_HOME', '')
-      folder.empty? ? File.join(Dir.home, '.cache') : folder
-    end
-
-    def fingerprint(project)
-      contents = inputs.flat_map { |path| [path, File.binread(path)] }
-      Digest::SHA256.hexdigest([File.expand_path(project), Dir.pwd, RUBY_DESCRIPTION, *contents].map(&:b).join("\0"))
+    def inputs(project)
+      [File.expand_path(project), Dir.pwd, RUBY_DESCRIPTION, *files.flat_map { |path| [path, File.binread(path)] }]
     end
 
     # The files besides the templates that decide what erb_lint finds
-    def inputs
+    def files
       lockfile = "#{ENV.fetch('BUNDLE_GEMFILE', 'Gemfile')}.lock"
       [lockfile, *ConfigFiles.new.from(ErbLintGlob.config), *Dir.glob(LINTERS)]
         .select { |path| File.file?(path) && File.readable?(path) }
