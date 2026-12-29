@@ -93,9 +93,14 @@ module Umarell
       folder || DEFAULT_TARGET
     end
 
+    # Not warn, which says nothing under ruby -W0
     def check_base
       base = chosen[:base]
-      Changes.new(base, chdir: project).base_ref if base
+      return unless base
+
+      changes = Changes.new(base, chdir: project)
+      changes.base_ref
+      $stderr.print "umarell: nothing changed since #{base}: is it the branch this one started from?\n" if changes.none?
     end
 
     def selection

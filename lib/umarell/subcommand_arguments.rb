@@ -20,6 +20,7 @@ module Umarell
     # Every subcommand compares with the base, so a run without one stops here
     def check_base
       Changes.new(chosen[:base]).merge_base
+      super
     end
 
     def selection

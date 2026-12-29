@@ -45,6 +45,15 @@ module Umarell
       { files: files(*targets), deleted: deleted(*targets) }
     end
 
+    # True when nothing in the whole repository differs from the base, committed or not. False when git cannot tell, as
+    # in a shallow clone
+    def none?
+      root = read('rev-parse', '--show-toplevel').chomp
+      self.class.new(base_ref, chdir: root).selection.values.all?(&:empty?)
+    rescue Git::Error
+      false
+    end
+
     private
 
     def bases

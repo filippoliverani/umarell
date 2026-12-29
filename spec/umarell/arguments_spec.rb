@@ -232,6 +232,52 @@ describe Umarell::Arguments do
       expect { arguments.parse }.to abort_with(/-q and --verbose cannot be used together/)
     end
 
+    it 'asks about a --base nothing changed since' do
+      commit_files('a.rb')
+      git('switch', '--quiet', '--create', 'topic')
+      ARGV.replace(['--changed', '--base', 'main'])
+      request = nil
+
+      expect { request = arguments.parse }
+        .to output("umarell: nothing changed since main: is it the branch this one started from?\n").to_stderr
+      expect(request).to eq(Umarell::Request.new(files: [], selection: :changed, base: 'main'))
+    end
+
+    it 'says nothing when something changed since --base' do
+      commit_files('a.rb')
+      git('switch', '--quiet', '--create', 'topic')
+      write_files('b.rb' => 'committed')
+      commit_all
+      ARGV.replace(['--changed', '--base', 'main'])
+
+      expect { arguments.parse }.not_to output.to_stderr
+    end
+
+    it 'says nothing when something changed since --base outside the target folder' do
+      commit_files('engines/a/a.rb', 'engines/b/b.rb')
+      git('switch', '--quiet', '--create', 'topic')
+      write_files('engines/b/b.rb' => 'changed')
+      ARGV.replace(['--base', 'main', 'engines/a'])
+
+      expect { arguments.parse }.not_to output.to_stderr
+    end
+
+    it 'goes on when git cannot compare with --base' do
+      commit_files('a.rb')
+      git('switch', '--quiet', '--orphan', 'unrelated')
+      commit_all
+      ARGV.replace(['--base', 'main'])
+
+      expect { arguments.parse }.not_to output.to_stderr
+    end
+
+    it 'says nothing without --base' do
+      commit_files('a.rb')
+      ARGV.replace(['--changed'])
+
+      expect { arguments.parse }.not_to output.to_stderr
+    end
+
     it 'exits with an error when git does not know the --base ref, with or without --changed' do
       commit_files('a.rb')
 
@@ -252,6 +298,14 @@ describe Umarell::Arguments do
       expect(arguments.parse).to eq(
         Umarell::Request.new(files: ['a.rb', 'lib/b.rb'], selection: :targets, base: 'main', format: :json, quiet: true)
       )
+    end
+
+    it 'asks about a --base nothing changed since' do
+      commit_files('a.rb')
+      ARGV.replace(['--base', 'main'])
+
+      expect { arguments.parse }
+        .to output("umarell: nothing changed since main: is it the branch this one started from?\n").to_stderr
     end
 
     it 'accepts --verbose' do
