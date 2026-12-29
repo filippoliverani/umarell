@@ -1,7 +1,7 @@
 ---
 import { Picture, getImage } from "astro:assets";
 import Install from "../components/Install.astro";
-import { bundleExec, ci, gemfile, help, install, requirements, sample, tools, wikipedia } from "../../facts.mjs";
+import { agentRun, bundleExec, ci, failOnEscapes, gemfile, help, install, requirements, sample, tools, wikipedia } from "../../facts.mjs";
 import { html } from "../../inline.mjs";
 import "../styles/site.css";
 import regular from "../fonts/titillium-web-latin-400-normal.woff2?url";
@@ -12,8 +12,8 @@ import ruby from "../assets/umarell-icon.png";
 const icon = await getImage({ src: ruby, width: 64, height: 64, format: "png" });
 const card = await getImage({ src: picture, width: 1200, height: 630, fit: "cover", format: "jpeg" });
 const cardUrl = new URL(card.src, Astro.site).href;
-const title = "Umarell: Ruby and Rails static code analysis in one command";
-const description = "One command runs rubocop, brakeman, bundler-audit, reek and erb_lint on a Ruby or Rails app, plus checks for secrets, JavaScript, CSS and GitHub workflows.";
+const title = "Umarell: all-in-one quality gate for agent-written Ruby";
+const description = "One command runs up to 19 checks on the Ruby or Rails code your coding agent changed, lists the suppressions it added and exits 1 when a check fails.";
 const pictureAlt = "An old man in a flat cap and a trench coat stands beside a Bologna portico, hands clasped behind his back, watching builders on scaffolding assemble a giant red ruby behind an orange safety fence.";
 const github = "https://github.com/filippoliverani/umarell";
 const rubygems = "https://rubygems.org/gems/umarell";
@@ -41,13 +41,17 @@ const checks = [
     ["bundler-audit", "Gems in `Gemfile.lock` with known vulnerabilities"],
     ["brakeman", "Security holes in a Rails application"],
     ["cassettes", "Credentials recorded in VCR cassettes, without failing the run unless you ask it to"],
+    ["npm-lockfile", "npm packages in `package-lock.json` from an unknown host, over plain HTTP or without an integrity hash"],
   ]],
   ["Style", [
     ["rubocop", "Style offenses in Ruby files"],
     ["erb-lint", "The same in ERB templates"],
   ]],
   ["Design", [["reek", "Code smells"]]],
-  ["Review", [["escapes", "Suppressions your change adds, without failing the run"]]],
+  ["Review", [
+    ["escapes", "Suppressions your change adds, without failing the run unless you ask it to"],
+    ["specs", "Changed Ruby files without a spec file, without failing the run"],
+  ]],
   ["If installed", [
     ["trufflehog", "Leaked secrets in the changed files"],
     ["shellcheck", "Mistakes in `sh` and `bash` scripts"],
@@ -55,6 +59,8 @@ const checks = [
     ["actionlint", "Mistakes in GitHub workflows"],
     ["zizmor", "Security holes in GitHub workflows, `.github/dependabot.yml` and composite actions"],
     ["biome", "Mistakes in JavaScript, TypeScript, CSS and SCSS"],
+    ["herb-lint", "Mistakes in the HTML of ERB templates"],
+    ["npm-audit", "npm packages in `package-lock.json` with known vulnerabilities"],
     ["smells", "Code smells your change adds, without failing the run"],
     ["qlty", "Smells, debt and complexity above the limits you set"],
   ]],
@@ -88,8 +94,9 @@ const checks = [
       <div class="hero">
         <div class="wrap">
           <div class="hero-text">
-            <h1>Up to fifteen opinions on your Ruby code, from one command.</h1>
-            <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your Ruby project. It runs five static code analyzers and two checks of its own, and eight more checks when you have their tools, then prints what each of them found.</p>
+            <h1>The all-in-one quality gate for Ruby your coding agent writes</h1>
+            <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your coding agent.</p>
+            <p><code>umarell -m</code> runs up to nineteen checks on the change and exits 1 when one of them fails. It lists the suppressions the agent added, such as <code>rubocop:disable</code>. Run your specs with SimpleCov, and <code>umarell coverage</code> fails when no spec ran a line the agent changed.</p>
             <Install label="Install the gem:" command={install} />
             <p>Then run <code>umarell</code> in your project's folder.</p>
             <p><a href={github}>Source on GitHub</a></p>
@@ -103,17 +110,72 @@ const checks = [
           <div class="prose">
             <h2>What a run prints</h2>
             <p>Umarell runs the tools at the same time. Each one that failed or has advisory findings gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
-            <p>This run has <code>-m</code>, so it checks the one file that changed. Ten tools are skipped. bundler-audit runs when the change touches <code>Gemfile.lock</code>, the smells check found no <code>.qlty/qlty.toml</code>, qlty has no limit set, and the other seven had no file of their kind to check.</p>
+            <p>This run has <code>-m</code>, so it checks the one file that changed. Thirteen tools are skipped. bundler-audit runs when the change touches <code>Gemfile.lock</code>, npm-audit and npm-lockfile found no <code>package-lock.json</code>, the smells check found no <code>.qlty/qlty.toml</code>, qlty has no limit set, and the other eight had no file of their kind to check.</p>
           </div>
           <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("==> ") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>
         </div>
       </section>
 
       <section>
+        <div class="wrap columns">
+          <div class="prose">
+            <h2>Did the agent fix it, or silence it?</h2>
+            <p>An agent can clear a RuboCop offense by adding <code># rubocop:disable</code> instead of changing the code. The escapes check lists the suppressions a change adds, in comments and in files such as <code>.rubocop_todo.yml</code> and <code>config/brakeman.ignore</code>.</p>
+            <p>By default it reports them without failing the run, and you decide which ones stay. With <code>escapes.advisory: false</code> in <code>.umarell.yml</code> they fail it.</p>
+          </div>
+          <div class="prose">
+            <h2>Would the specs notice if the change were gone?</h2>
+            <p><code>umarell mutations</code> undoes the code the agent added or edited, one change at a time, in a copy of the project. It runs the specs against each copy and lists as survived a change they still pass without. Survivors never fail the run, and a check can take minutes.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap columns">
+          <div class="prose">
+            <h2>Lines no spec ran</h2>
+            <p><code>umarell coverage</code> fails when no spec ran a line or a branch you changed. It reads the SimpleCov report of your last spec run, so run the specs first.</p>
+          </div>
+          <div class="prose">
+            <h2>Files without a spec</h2>
+            <p>With <code>-m</code>, <code>--changed</code> or targets, the specs check lists the Ruby files under <code>app</code> and <code>lib</code> that have no spec file where one is expected. It goes by file names and never fails the run.</p>
+            <p><code>umarell coverage</code> and <code>umarell mutations</code> work with RSpec and with minitest, and need some setup in the project. <a href={`${docs}/specs.md`}>Checking the specs</a> describes it.</p>
+          </div>
+        </div>
+      </section>
+
+      <section>
+        <div class="wrap">
+          <h2>Three places to put the gate</h2>
+          <div class="split">
+            <div class="prose">
+              <h3>In the agent's instructions</h3>
+              <p>Tell it to run this before it says it is done, and to fix what the document lists. Each offense has its file, line, rule and message. <a href={`${github}#use-with-coding-agents`}>The README</a> has the paragraph to paste into <code>AGENTS.md</code>.</p>
+            </div>
+            <pre tabindex="0"><code>{agentRun}</code></pre>
+          </div>
+          <div class="split">
+            <div class="prose">
+              <h3>After every edit</h3>
+              <p>An agent can skip an instruction, so the docs have a <a href={`${docs}/json-output.md#claude-code-hook`}>Claude Code hook</a> that runs umarell each time and shows Claude the output when a check fails. With this in <code>.umarell.yml</code>, a new suppression fails too.</p>
+            </div>
+            <pre tabindex="0"><code>{failOnEscapes}</code></pre>
+          </div>
+          <div class="split">
+            <div class="prose">
+              <h3>On the pull request</h3>
+              <p>Umarell exits 1 when a check fails, so the CI job fails. With GitHub Actions, add these steps after the checkout to check the whole project. <a href={`${github}#ci`}>The CI section of the README</a> has the steps that check only what the pull request changed, suppressions included.</p>
+            </div>
+            <pre tabindex="0"><code>{ci}</code></pre>
+          </div>
+        </div>
+      </section>
+
+      <section>
         <div class="wrap">
           <div class="prose">
-            <h2>Five tools in the gem, two checks of its own, eight more if you have them</h2>
-            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. The cassettes and escapes checks are umarell's own and need nothing. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules. A project without a RuboCop configuration gets umarell's, and a Rails application without a reek configuration gets umarell's too.</p>
+            <h2>Nineteen checks, one command</h2>
+            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. It looks for biome and herb-lint in the project's <code>node_modules</code> first. The cassettes, escapes, npm-lockfile and specs checks are umarell's own and need nothing. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules. A project without a RuboCop configuration gets umarell's, and a Rails application without a reek configuration gets umarell's too.</p>
           </div>
           <table>
             <caption class="visually-hidden">The tools umarell runs and what each one reports</caption>
@@ -137,7 +199,7 @@ const checks = [
 
       <section>
         <div class="wrap">
-          <h2>On your machine and in CI</h2>
+          <h2>On your machine</h2>
           <div class="split">
             <p>In a Gemfile:</p>
             <pre tabindex="0"><code>{gemfile}</code></pre>
@@ -149,28 +211,15 @@ const checks = [
           <div class="split">
             <div class="prose">
               <p><code>-m</code> selects the files you changed and have not committed yet, so it fits a pre-commit hook. <code>--changed</code> adds the files your branch committed since it left the default branch. Most tools check only the selected files. Brakeman and qlty still analyze the whole project: brakeman lists the warnings in the files you selected and the new ones your change causes in other files, and qlty checks the project's limits.</p>
-              <p><code>-a</code> lets rubocop, erb_lint and biome fix what they can. Without <code>-a</code>, umarell changes no file.</p>
-              <p><code>--format json</code> prints one JSON document that a coding agent or a script can read. Each offense has its file, line, rule and message. <a href={`${docs}/json-output.md`}>JSON output</a> describes the document and has a Claude Code hook that runs umarell after every edit.</p>
+              <p><code>-a</code> lets rubocop, erb_lint, biome and herb-lint fix what they can. Without <code>-a</code>, umarell changes no file.</p>
+              <p><code>--format json</code> prints one JSON document that a coding agent or a script can read. <a href={`${docs}/json-output.md`}>JSON output</a> describes it.</p>
             </div>
             <pre tabindex="0"><code>{help}</code></pre>
           </div>
-          <div class="split">
-            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells and escapes find never changes the exit status, and what cassettes finds changes it only when <code>.umarell.yml</code> sets <code>cassettes.advisory: false</code>. With GitHub Actions, add these steps after the checkout:</p>
-            <pre tabindex="0"><code>{ci}</code></pre>
-          </div>
-        </div>
-      </section>
-
-      <section>
-        <div class="wrap columns">
           <div class="prose">
-            <h2>Lines no spec ran</h2>
-            <p><code>umarell coverage</code> fails when no spec ran a line or a branch you changed. It reads the SimpleCov report of your last spec run, so run the specs first.</p>
-          </div>
-          <div class="prose">
-            <h2>Changes no spec notices</h2>
-            <p><code>umarell mutations</code> undoes the code you added or edited, one change at a time, in a copy of the project. It runs the specs against each copy and lists as survived a change they still pass without. Survivors never fail the run, and a check can take minutes.</p>
-            <p>Both commands work with RSpec and with minitest, and need some setup in the project. <a href={`${docs}/specs.md`}>Checking the specs</a> describes it.</p>
+            <h3>What fails a run</h3>
+            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells and specs find never changes the exit status, and what cassettes and escapes find changes it only when <code>.umarell.yml</code> sets <code>cassettes.advisory</code> or <code>escapes.advisory</code> to <code>false</code>.</p>
+            <p><code>umarell</code> never runs your specs. Exit status 0 says that no check failed, and the code can still be wrong, so run the specs too.</p>
           </div>
         </div>
       </section>

@@ -25,8 +25,9 @@ Options:
 
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
-    shellcheck, hadolint, actionlint, zizmor, biome, smells
-    qlty, cassettes, escapes
+    shellcheck, hadolint, actionlint, zizmor, biome, herb-lint
+    npm-audit, smells, qlty, cassettes, escapes, npm-lockfile
+    specs
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -35,9 +36,10 @@ Commands, each with its own --help:
 // Each item is README fragments the page joins with ": ".
 export const requirements = [
   ["MRI 3.3+"],
-  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads"],
+  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, herb-lint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads"],
   ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
   ["biome 2.3.0 or newer, and 2.4.0 or newer to check SCSS files"],
+  ["`npm`, for `npm-audit`"],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
   ["bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one."],
   ["Brakeman is skipped on a project without an `app` folder."],
@@ -55,16 +57,20 @@ export const tools = {
   actionlint: "[actionlint](https://github.com/rhysd/actionlint)",
   zizmor: "[zizmor](https://github.com/zizmorcore/zizmor)",
   biome: "[biome](https://biomejs.dev)",
+  "herb-lint": "[herb-lint](https://herb-tools.dev/projects/linter)",
+  "npm-audit": "[npm-audit](https://docs.npmjs.com/cli/commands/npm-audit)",
   smells: "[smells](https://github.com/qltysh/qlty)",
   qlty: "[qlty](https://github.com/qltysh/qlty)",
   cassettes: "`cassettes`",
   escapes: "`escapes`",
+  "npm-lockfile": "`npm-lockfile`",
+  specs: "`specs`",
 };
 
 export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 
 export const sample = `$ umarell -m
-==> Running 15 tools
+==> Running 19 tools
 
 ==> rubocop: failed in 1.5s
 Inspecting 1 file
@@ -93,13 +99,22 @@ hadolint       skipped  no supported files
 actionlint     skipped  no supported files
 zizmor         skipped  no supported files
 biome          skipped  no supported files
+herb-lint      skipped  no supported files
+npm-audit      skipped  no package-lock.json
 smells         skipped  no .qlty/qlty.toml
 qlty           skipped  no limit set in .umarell.yml
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
-==> 2 failed, 3 passed, 10 skipped in 1.6s`;
+npm-lockfile   skipped  no package-lock.json
+specs          passed   0.0s
+==> 2 failed, 4 passed, 13 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:
     bundler-cache: true
 - run: bundle exec umarell`;
+
+export const agentRun = "bundle exec umarell -m --format json";
+
+export const failOnEscapes = `escapes:
+  advisory: false`;

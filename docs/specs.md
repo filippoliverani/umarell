@@ -1,6 +1,6 @@
 # Checking the specs
 
-`umarell coverage` and `umarell mutations` check the change since the base, committed or not. The base is the one [`--changed` uses](../README.md#which-files-each-run-checks), and `--base` names another.
+`umarell coverage` and `umarell mutations` check the change since the base, committed or not. The base is the one [`--changed` uses](selections.md#selecting-the-files), and `--base` names another.
 
 Both work with RSpec and with minitest. Umarell reads the folders of the project: with a `spec` folder it is an RSpec project, and without one a `test` folder makes it a minitest project. On this page a spec is a test file of either.
 
