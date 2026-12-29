@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'etc'
 require 'pathname'
 require 'shellwords'
 require 'yaml'
@@ -11,7 +12,7 @@ module Umarell
       new(command: command && Shellwords.split(command), **settings)
     end
 
-    def initialize(command: nil, workers: 1, copy: [], link: [], env: {})
+    def initialize(command: nil, workers: nil, copy: [], link: [], env: {})
       super(command:, workers:, copy:, link:, env: env.to_h { |*pair| pair.map(&:to_s) })
     end
 
@@ -19,6 +20,15 @@ module Umarell
     # suite's, with what umarell adds to either
     def running(suite)
       with(command: [*(command || suite.command), *suite.options])
+    end
+
+    # Without a number of its own, a project gets half the cores. A Rails application gets one worker, because
+    # workers that share a database can give wrong verdicts
+    def workers_in(project)
+      return workers if workers
+      return 1 if File.directory?(File.join(project, 'app'))
+
+      (Etc.nprocessors / 2).clamp(1, 8)
     end
   end
 

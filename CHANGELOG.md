@@ -38,6 +38,7 @@
 - Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
 - `smells` runs its Qlty and reek commands on the working tree and on the base at the same time, so it takes less time.
 - `smells` checks out only the files it compares from the base, so it takes less time on a large repository. It still checks out the whole base when the selected files repeat code, because Qlty looks for the other copies in every file, and when one of them is a symbolic link at the base.
+- `umarell mutations` runs half as many workers as the machine has cores, up to 8, in a project without an `app` folder. It ran one. A project whose specs share a database or a port needs `mutations.workers: 1` in `.umarell.yml`. A project with an `app` folder still gets one worker.
 - Umarell keeps brakeman's scan of the base in `umarell/brakeman` under `$XDG_CACHE_HOME` or `~/.cache`, so a later run on the same day does not scan an unchanged base again. [Configuration](docs/configuration.md#brakeman) says when it scans again.
 - For a controller such as `app/controllers/posts_controller.rb`, `umarell mutations` also runs `spec/requests/posts_spec.rb`, the name rspec-rails generates. It looked only for `posts_controller_spec.rb`.
 - With `-m`, `--changed`, a file or several targets, actionlint and zizmor leave out a file in a subfolder of `.github/workflows`, as a whole-project run does. GitHub does not run those.

@@ -110,7 +110,8 @@ There is no time limit: when undoing a change makes the specs loop forever, the 
 ### Before the first run
 
 * Ignore `tmp/mutants` in git. That is where the copies live.
-* With more than one worker and a database, create one test database per worker, as [parallel_tests](https://github.com/grosser/parallel_tests) does. Each copy runs with its own `TEST_ENV_NUMBER`: empty for the first, then `2`, `3` and so on.
+* Without an `app` folder, umarell runs several copies at the same time. When the specs share a database or a port, set [`mutations.workers`](configuration.md#umarellyml) to 1.
+* To use more than one worker with a database, create one test database per worker, as [parallel_tests](https://github.com/grosser/parallel_tests) does. Each copy runs with its own `TEST_ENV_NUMBER`: empty for the first, then `2`, `3` and so on.
 * List under [`mutations.copy` and `mutations.link`](configuration.md#umarellyml) the ignored files the specs need. A link to a folder outside the project is left out of the copies too, unless `mutations.link` names it.
 
 ### Which changes it undoes

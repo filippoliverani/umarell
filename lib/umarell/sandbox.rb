@@ -8,10 +8,10 @@ require_relative 'command'
 module Umarell
   # A copy of the project one worker mutates and runs specs in, so the checkout is never written
   class Sandbox
-    # One sandbox per worker the settings ask for
+    # One sandbox per worker
     def self.all(settings, root: Dir.pwd)
       checkout = Checkout.new(root:, copy: settings.copy, link: settings.link)
-      (1..settings.workers).map { |number| new(number.to_s, checkout, settings.env) }
+      (1..settings.workers_in(root)).map { |number| new(number.to_s, checkout, settings.env) }
     end
 
     def initialize(number, checkout, variables)

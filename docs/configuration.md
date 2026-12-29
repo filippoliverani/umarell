@@ -35,7 +35,7 @@ mutations:
 * `erb_lint.cache`: `true` has erb_lint keep its results between whole-project runs. Default: `false`. [erb_lint](#erb_lint) says where the cache is and when a result in it can be wrong.
 * `coverage.report`: the file `umarell coverage` reads, the one undercover's SimpleCov formatter writes. Default: `coverage/coverage.json`. Set it when the project changes `SimpleCov.coverage_dir`. A relative path starts at the project's root directory. A `--simplecov` in a `.undercover` file does not change it.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
-* `mutations.workers`: how many sandboxes run at the same time. Default: 1.
+* `mutations.workers`: how many sandboxes run at the same time. Default: half the machine's cores, at least 1 and at most 8, or 1 in a project with an `app` folder. Set it to 1 when the specs share a database or a port: specs that run at the same time can disturb each other and give wrong verdicts.
 * `mutations.copy`: files git ignores that the specs need, copied into each sandbox. Default: none.
 * `mutations.link`: folders git ignores that each sandbox links to instead of copying. Default: none. The specs run against the real folder, so list only folders they do not write to.
 * `mutations.env`: environment variables for the specs. Default: none. Umarell unsets `COVERAGE` and `SPEC_OPTS` in the sandboxes unless you set them here.

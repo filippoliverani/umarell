@@ -2447,6 +2447,48 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
     end
   end
 
+  context 'with the default number of mutation workers' do
+    let(:tools) { Umarell::SUBCOMMANDS.fetch('mutations') }
+
+    before do
+      init_repository
+      write_files('.gitignore' => "/tmp\n", 'spec/tally_spec.rb' => '', 'spec/lib/tally_spec.rb' => '')
+      commit_all
+      methods = Array.new(10) { |number| "  def m#{number}\n    #{number}\n  end\n" }
+      write_files('lib/tally.rb' => "class Tally\n#{methods.join}end\n")
+    end
+
+    it 'runs half as many workers as the machine has cores' do
+      expect(sandboxes_on(cores: 6)).to contain_exactly('1', '2', '3')
+    end
+
+    it 'runs no more than 8 workers' do
+      expect(sandboxes_on(cores: 64)).to match_array(%w[1 2 3 4 5 6 7 8])
+    end
+
+    it 'runs one worker on a machine with one core' do
+      expect(sandboxes_on(cores: 1)).to eq(['1'])
+    end
+
+    it 'runs one worker in a project with an app folder' do
+      FileUtils.mkdir('app')
+
+      expect(sandboxes_on(cores: 64)).to eq(['1'])
+    end
+
+    it 'runs the workers .umarell.yml names' do
+      write_files('.umarell.yml' => "mutations:\n  workers: 1\n")
+
+      expect(sandboxes_on(cores: 64)).to eq(['1'])
+    end
+
+    def sandboxes_on(cores:)
+      allow(Etc).to receive(:nprocessors).and_return(cores)
+      run_cli(Umarell::Request.for('./'), {}, tools)
+      Dir.children('tmp/mutants')
+    end
+  end
+
   context 'with the mutations subcommand in a project with a test folder' do
     let(:tools) { Umarell::SUBCOMMANDS.fetch('mutations') }
 
@@ -2482,7 +2524,7 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
     end
 
     def in_a_sandbox
-      { environment: include('COVERAGE' => nil), chdir: end_with('/tmp/mutants/1') }
+      { environment: include('COVERAGE' => nil), chdir: include('/tmp/mutants/') }
     end
   end
 
