@@ -20,7 +20,7 @@ module Umarell
     # Where the specs of a source would be, given its path below the folder its kind of source lives in
     def specs_of(source)
       stem = source.delete_suffix('.rb')
-      renamed = aliases.filter_map { |from, to| stem.sub(from, to) if stem.start_with?("#{from}/") }
+      renamed = aliases.filter_map { |from, to| stem.sub(from, to) if stem.match?(from) }
       [stem, *renamed].product(names).map do |path, pattern|
         File.join(folder, File.dirname(path), format(pattern, File.basename(path))).sub('/./', '/')
       end
@@ -34,9 +34,14 @@ module Umarell
     end
   end
 
+  # Where the request spec of a controller is, under the controller's own name or the one rspec-rails generates
+  SpecSuite::REQUESTS = {
+    %r{\Acontrollers/} => 'requests/', %r{\Acontrollers/(.*)_controller\z} => 'requests/\1'
+  }.freeze
+
   SpecSuite::SUITES = [
     SpecSuite.new(folder: 'spec', rails: nil, names: ['%s_spec.rb'], helpers: [],
-                  aliases: { 'controllers' => 'requests' }, command: %w[bundle exec rspec],
+                  aliases: SpecSuite::REQUESTS, command: %w[bundle exec rspec],
                   options: %w[--fail-fast --order defined]),
     SpecSuite.new(folder: 'test', rails: true, names: ['%s_test.rb'], helpers: [], aliases: {},
                   command: %w[bin/rails test], options: ['--fail-fast']),

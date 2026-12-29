@@ -32,6 +32,13 @@ describe Umarell::SpecMap do
         .to eq(['spec/controllers/users_controller_spec.rb', 'spec/requests/users_controller_spec.rb'])
     end
 
+    it 'looks for the request spec of a controller under the name rspec-rails gives it' do
+      write_files('spec/requests/users_spec.rb' => '', 'spec/requests/admin/users_spec.rb' => '')
+
+      expect(map.specs(['app/controllers/users_controller.rb', 'app/controllers/admin/users_controller.rb']))
+        .to eq(['spec/requests/admin/users_spec.rb', 'spec/requests/users_spec.rb'])
+    end
+
     it 'keeps the spec a deleted source left behind' do
       write_files('spec/services/gone_service_spec.rb' => '')
 

@@ -33,6 +33,7 @@
 - `escapes` reports `herb:disable` and `herb:linter ignore` comments.
 - Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. A project that has both gets the version its `package.json` pins.
 - Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
+- For a controller such as `app/controllers/posts_controller.rb`, `umarell mutations` also runs `spec/requests/posts_spec.rb`, the name rspec-rails generates. It looked only for `posts_controller_spec.rb`.
 - With `-m`, `--changed`, a file or several targets, actionlint and zizmor leave out a file in a subfolder of `.github/workflows`, as a whole-project run does. GitHub does not run those.
 
 ## [4.0.0] - 2026-12-28
