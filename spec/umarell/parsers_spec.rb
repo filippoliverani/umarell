@@ -36,6 +36,13 @@ describe Umarell::Parsers do
     )
   end
 
+  it "reads herb-lint's offenses" do
+    expect(described_class.herb_lint(fixture('herb_lint.json'))).to match(
+      [have_attributes(tool: 'herb-lint', file: 'app/views/a.html.erb', line: 1, rule: 'parser-no-errors',
+                       message: start_with("Opening tag `<div>` at (1:1) doesn't have a matching closing tag"))]
+    )
+  end
+
   it 'reads reek smells' do
     expect(described_class.reek(fixture('reek.json'))).to include(
       Umarell::Offense.new(tool: 'reek', file: 'b.rb', line: 3, rule: 'NilCheck', message: 'A#m performs a nil-check')

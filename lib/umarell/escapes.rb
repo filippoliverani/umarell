@@ -34,7 +34,8 @@ module Umarell
     'zizmor' => /#\s*zizmor:\s*ignore.*/,
     'erb_lint' => /#\s*erblint:disable[^%]*/,
     'trufflehog' => /trufflehog:(?:ignore).*/,
-    'biome' => %r{(?:/[/*]|\*|\A)\s*(?:biome-ignore).*}
+    'biome' => %r{(?:/[/*]|\*|\A)\s*(?:biome-ignore).*},
+    'herb' => /<%#\s*herb:(?:disable|linter ignore).*/
   }.freeze
   Line::COMMENT = Regexp.union(Line::COMMENTS.map { |tool, pattern| /(?<#{tool}>#{pattern})/ })
 

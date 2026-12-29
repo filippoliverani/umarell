@@ -13,6 +13,7 @@
 - When the `biome` binary is installed, umarell runs `biome lint` on the JavaScript, TypeScript, CSS and SCSS files git tracks, also in a project that lints with ESLint or Stylelint. A Biome error fails the run, so a run that passed can fail now. In a project without a Biome configuration umarell has it read Tailwind 4 syntax and leaves `vendor/` out. With `--strict` a missing `biome` binary fails the run in a project where git tracks such files: install it, or leave the tool out with `--except biome`. Biome 2.3.0 is the oldest version that works, and SCSS needs 2.4.0. [Configuration](docs/configuration.md#biome) has the details.
 - With `-m`, `--changed`, a file or several targets, erb_lint gets the selected files that match the `glob` of `.erb_lint.yml`. Umarell picked them with erb_lint's default pattern whatever the file said. A project whose `glob` names more than `*.html.erb` gets those files linted too, so a run that passed can fail now. Without a `glob` nothing changes.
 - In a project with a `vendor/bundle` folder, erb_lint honors a `glob` in `.erb_lint.yml` that starts with a folder name, such as `app/views/**/*.erb`. It matched nothing there and the check passed. Those templates are linted now, so a run that passed can fail.
+- When `herb-lint` is installed, in the project's `node_modules` or on the `PATH`, umarell runs it on the templates Herb's configuration selects. An offense at the project's `failLevel`, `error` by default, fails the run, so a run that passed can fail now. With `--strict` a missing `herb-lint` binary fails the run when there are templates to lint: install it, or leave the tool out with `--except herb-lint`. [Configuration](docs/configuration.md#herb) has the details.
 
 ### Added
 
@@ -27,6 +28,7 @@
 - bundler-audit reads `config/bundler-audit.yml`, the file Rails generates, when the project has no `.bundler-audit.yml`. It ignored that file, so an advisory listed there failed the run.
 - `escapes` reports lines added to `config/bundler-audit.yml`.
 - `escapes` reports `biome-ignore` comments.
+- `escapes` reports `herb:disable` and `herb:linter ignore` comments.
 - Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. A project that has both gets the version its `package.json` pins.
 - Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
 - With `-m`, `--changed`, a file or several targets, actionlint and zizmor leave out a file in a subfolder of `.github/workflows`, as a whole-project run does. GitHub does not run those.

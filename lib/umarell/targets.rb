@@ -4,6 +4,7 @@ require_relative 'biome_defaults'
 require_relative 'changes'
 require_relative 'config'
 require_relative 'erb_lint_glob'
+require_relative 'herb_config'
 require_relative 'project_files'
 require_relative 'spec_map'
 
@@ -158,6 +159,8 @@ module Umarell
     end
 
     def web_sources(request) = Target.of(BiomeDefaults.paths(request, relative(request.files)))
+
+    def herb_templates(request) = Target.of(HerbConfig.paths(request, relative(request.files)))
 
     def workflows(request) = Target.of(github_files(request, [WORKFLOWS]))
 

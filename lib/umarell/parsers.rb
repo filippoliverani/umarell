@@ -3,6 +3,7 @@
 require 'json'
 
 require_relative 'brakeman_report'
+require_relative 'herb_config'
 require_relative 'offense'
 require_relative 'undercover_warning'
 
@@ -94,6 +95,8 @@ module Umarell
                     rule: diagnostic.dig('code', 'value'), message: diagnostic.fetch('message'))
       end
     end
+
+    def herb_lint(output) = HerbConfig.offenses(JSON.parse(output))
 
     def reek_smells(output) = reek(output).map { |offense| Smell.of(offense.with(tool: 'smells')) }
 

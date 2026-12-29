@@ -11,6 +11,7 @@ require_relative 'command'
 require_relative 'coverage'
 require_relative 'erb_lint_cache'
 require_relative 'escapes'
+require_relative 'herb_config'
 require_relative 'mutations'
 require_relative 'outcome'
 require_relative 'parsers'
@@ -83,6 +84,12 @@ module Umarell
              config_options: BiomeDefaults.method(:options), command_options: IN_PROJECT,
              autofix_options: ['--write'], targets: Targets.method(:web_sources),
              json_options: ['--reporter=rdjson'], parser: Parsers.method(:biome)),
+    Tool.new(name: 'herb-lint',
+             binary: Binary.new(name: 'herb-lint',
+                                install_page: 'https://herb-tools.dev/projects/linter',
+                                folder: Binary::NODE_MODULES),
+             command_options: IN_PROJECT, autofix_options: ['--fix'], targets: Targets.method(:herb_templates),
+             json_options: ['--json'], analysis: HerbConfig.method(:analysis), parser: Parsers.method(:herb_lint)),
     Tool.new(name: 'smells', binary: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),
     Tool.new(name: 'qlty', binary: QLTY, targets: Targets.method(:limited_project),
@@ -169,7 +176,7 @@ module Umarell
     end
 
     # Starts the tool and returns what waits for its outcome. With autofix the wait itself runs it, so the tools
-    # run one after another: rubocop, erb_lint and biome rewrite files
+    # run one after another: rubocop, erb_lint, biome and herb-lint rewrite files
     def start(tool)
       run = -> { done(outcome_of(tool)) }
       return run if request.autofix?

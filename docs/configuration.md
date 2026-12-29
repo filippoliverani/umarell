@@ -1,6 +1,6 @@
 # Configuration
 
-Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes for bundler-audit, RuboCop, reek, erb_lint, Brakeman and Biome.
+Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes or relies on in the configuration of the tools.
 
 ## .umarell.yml
 
@@ -132,3 +132,15 @@ The directives of Tailwind 3, such as `@tailwind base;`, each fail `lint/suspici
   "linter": { "rules": { "suspicious": { "noUnknownAtRules": "off" } } }
 }
 ```
+
+## Herb
+
+Umarell runs the `herb-lint` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. `-a` passes `--fix`, which applies the fixes Herb considers safe.
+
+`linter.failLevel` in `.herb.yml` sets the severity that fails the run, `error` when the file has none. Umarell passes the same level as `--log-level`, so herb-lint lists only what fails the run. When the file sets `linter.logLevel`, umarell passes nothing.
+
+On a whole project herb-lint gets the project folder and applies its own patterns. Under `-m`, `--changed` or targets umarell chooses the templates, because herb-lint checks nothing and exits 0 when one of the files it is given is excluded. It hands over the selected files that match Herb's default patterns or an `include` of `.herb.yml`, and leaves out those that match a default exclude, such as `vendor/**/*`, or an `exclude` of the file. It reads both keys under `files` and `linter`.
+
+herb-lint works from one root folder, and umarell finds it by the same rule: the nearest folder with a `.herb.yml`, going up from the template, or else the nearest one with a `.git`, `.herb`, `Gemfile`, `package.json`, `Rakefile`, `README.md`, `*.gemspec` or `config/application.rb`. That root can be a folder of the project, such as an engine with its own `README.md`, or a folder above it. The patterns and levels of `.herb.yml` apply from there. When the selected templates have more than one root, umarell runs herb-lint once for each. In a text run herb-lint names files from its root, and umarell prints a line such as `File names below start from engines/blog` above them. The other formats name files from the project.
+
+A pattern that starts with `!`, or one such as `!(a|b)`, has no effect on that choice. When Herb excludes a selected file through one of them, herb-lint checks none of the selected files and passes, so write the pattern without it.

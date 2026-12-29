@@ -16,6 +16,8 @@ describe Umarell::CLI do
       saved = ENV.to_h
       ENV.update('HOME' => dir, 'XDG_CONFIG_HOME' => dir, 'XDG_CACHE_HOME' => File.join(dir, 'caches'))
       FileUtils.touch([File.join(dir, '.rubocop.yml'), File.join(dir, '.reek.yml')])
+      # Keeps Herb's root here when the folder that holds temporary files has a README.md
+      FileUtils.mkdir(File.join(dir, '.herb'))
       Dir.chdir(dir) { example.run }
     ensure
       ENV.replace(saved)
@@ -177,11 +179,12 @@ describe Umarell::CLI do
       actionlint     skipped  no supported files
       zizmor         skipped  no supported files
       biome          skipped  no supported files
+      herb-lint      skipped  no supported files
       smells         skipped  no .qlty/qlty.toml
       qlty           skipped  no limit set in .umarell.yml
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
-      ==> 1 failed, 2 passed, 12 skipped in 0.0s
+      ==> 1 failed, 2 passed, 13 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -672,6 +675,7 @@ describe Umarell::CLI do
           { 'name' => 'actionlint', 'status' => 'skipped' },
           { 'name' => 'zizmor', 'status' => 'skipped' },
           { 'name' => 'biome', 'status' => 'skipped' },
+          { 'name' => 'herb-lint', 'status' => 'skipped' },
           { 'name' => 'smells', 'status' => 'skipped' },
           { 'name' => 'qlty', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
@@ -743,7 +747,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 10 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 11 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -785,7 +789,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 10 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 11 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -1023,6 +1027,32 @@ describe Umarell::CLI do
       expect { run_cli(Umarell::Request.new(only: ['biome'])) }.to output(/^biome +passed/).to_stdout
     end
 
+    it 'runs herb-lint on the project folder' do
+      write_files('an_app/Gemfile' => '', 'an_app/app/views/a.html.erb' => '')
+      commit_all
+
+      run_cli(Umarell::Request.new(project: 'an_app'))
+
+      expect(Umarell::Command).to have_received(:new).with('herb-lint', %w[--log-level error .], chdir: 'an_app')
+    end
+
+    it 'skips herb-lint when a .herb.yml above the project excludes all its templates' do
+      write_files('.herb.yml' => "linter:\n  exclude: ['shop/**/*']\n", 'shop/a.html.erb' => '')
+      commit_all
+
+      expect { run_cli(Umarell::Request.new(project: 'shop')) }
+        .to output(/^herb-lint +skipped  no supported files$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new).with('herb-lint', any_args)
+    end
+
+    it 'skips herb-lint in a project with no template Herb would lint' do
+      write_files('a.rb' => '', 'vendor/x/v.html.erb' => '')
+      commit_all
+
+      expect { run_cli(Umarell::Request.new) }.to output(/^herb-lint +skipped  no supported files$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new).with('herb-lint', any_args)
+    end
+
     it 'follows a Biome configuration in a folder above the project' do
       write_files('biome.jsonc' => '{}', 'app/vendor/x.js' => '')
       commit_all
@@ -1102,6 +1132,118 @@ describe Umarell::CLI do
       run_cli(Umarell::Request.new(files: ['a.js'], selection: :targets, autofix: true))
 
       expect(Umarell::Command).to have_received(:new).with('biome', include('--write'), chdir: './')
+    end
+
+    it 'hands herb-lint the selected templates Herb would lint' do
+      write_files('.herb.yml' => <<~YAML)
+        files:
+          exclude: ['app/legacy', 'app/mailers/**']
+        linter:
+          exclude: ['app/views/admin/**/*']
+      YAML
+      files = %w[app/views/a.html.erb vendor/x/v.html.erb a.rb app/views/admin/b.html.erb app/legacy/c.html.erb
+                 app/mailers/user/d.html.erb]
+
+      run_cli(Umarell::Request.new(files:, selection: :targets))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', %w[--log-level error app/views/a.html.erb], chdir: './')
+    end
+
+    it 'skips herb-lint when every selected template is excluded' do
+      write_files('.herb.yml' => "linter:\n  exclude: ['app/views/admin/**/*']\n")
+
+      expect { run_cli(Umarell::Request.new(files: ['app/views/admin/b.html.erb'], selection: :targets)) }
+        .to output(/^herb-lint +skipped  no supported files$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new).with('herb-lint', any_args)
+    end
+
+    it 'lists with herb-lint only errors when .herb.yml sets no level' do
+      expect(herb_lint_arguments).to eq(%w[--log-level error a.html.erb])
+    end
+
+    it 'lists with herb-lint what fails the run at the level .herb.yml sets' do
+      write_files('.herb.yml' => "linter:\n  failLevel: warning\n")
+
+      expect(herb_lint_arguments).to eq(%w[--log-level warning a.html.erb])
+    end
+
+    it 'leaves what herb-lint lists to a .herb.yml that sets it' do
+      write_files('.herb.yml' => "linter:\n  logLevel: info\n")
+
+      expect(herb_lint_arguments).to eq(%w[a.html.erb])
+    end
+
+    it "lists herb-lint's findings" do
+      found = success.with(status: 1, stdout: fixture('herb_lint.json'))
+      request = Umarell::Request.new(files: ['app/views/a.html.erb'], selection: :targets, only: ['herb-lint'],
+                                     format: :compact)
+      status = nil
+
+      expect { status = run_cli(request, 'herb-lint' => found) }.to output(
+        include("app/views/a.html.erb:1: (parser-no-errors) Opening tag `<div>` at (1:1) doesn't have a matching")
+      ).to_stdout
+      expect(status).to eq(1)
+      expect(Umarell::Command).to have_received(:new).with('herb-lint', include('--json'), chdir: './')
+    end
+
+    it 'runs herb-lint once for each folder it takes as its root' do
+      write_files('app/views/a.html.erb' => '', 'engines/blog/README.md' => '',
+                  'engines/blog/app/views/b.html.erb' => '', 'engines/blog/vendor/c.html.erb' => '')
+      files = %w[engines/blog/app/views/b.html.erb app/views/a.html.erb engines/blog/vendor/c.html.erb]
+
+      run_cli(Umarell::Request.new(files:, selection: :targets, only: ['herb-lint']))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', %w[--log-level error app/views/b.html.erb], chdir: File.expand_path('engines/blog'))
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', %w[--log-level error app/views/a.html.erb], chdir: './')
+    end
+
+    it 'names the file of a herb-lint finding from the project when Herb names it from a folder below' do
+      write_files('engines/blog/README.md' => '', 'engines/blog/app/views/a.html.erb' => '')
+      found = success.with(status: 1, stdout: fixture('herb_lint.json'))
+      request = Umarell::Request.new(files: ['engines/blog/app/views/a.html.erb'], selection: :targets,
+                                     only: ['herb-lint'], format: :compact)
+
+      expect { run_cli(request, 'herb-lint' => found) }
+        .to output(%r{^engines/blog/app/views/a\.html\.erb:1: \(parser-no-errors\)}).to_stdout
+    end
+
+    it "says in a text run which folder herb-lint's file names start from" do
+      write_files('engines/blog/README.md' => '', 'engines/blog/a.html.erb' => '', 'a.html.erb' => '')
+      found = success.with(status: 1, stdout: "a.html.erb:1:5\n")
+      request = Umarell::Request.new(files: %w[engines/blog/a.html.erb a.html.erb], selection: :targets,
+                                     only: ['herb-lint'])
+
+      expect { run_cli(request, 'herb-lint' => found) }.to output(
+        %r{s\na\.html\.erb:1:5\nFile names below start from engines/blog\na\.html\.erb:1:5$}
+      ).to_stdout
+    end
+
+    it 'follows a .herb.yml in a folder above the project' do
+      write_files('.herb.yml' => "linter:\n  failLevel: warning\n  exclude: ['shop/old/**/*']\n",
+                  'shop/Gemfile' => '', 'shop/a.html.erb' => '', 'shop/old/b.html.erb' => '')
+      request = Umarell::Request.new(files: %w[a.html.erb old/b.html.erb], selection: :targets, only: ['herb-lint'])
+
+      Dir.chdir('shop') { run_cli(request) }
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', %w[--log-level warning shop/a.html.erb], chdir: Dir.pwd)
+    end
+
+    it "fixes herb-lint's findings with --fix" do
+      run_cli(Umarell::Request.new(files: ['a.html.erb'], selection: :targets, autofix: true))
+
+      expect(Umarell::Command).to have_received(:new).with('herb-lint', include('--fix'), chdir: './')
+    end
+
+    def herb_lint_arguments
+      arguments = nil
+      run_cli(Umarell::Request.new(files: ['a.html.erb'], selection: :targets, only: ['herb-lint']))
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', satisfy { |list| arguments = list }, chdir: './')
+      arguments
     end
   end
 
@@ -1540,11 +1682,14 @@ describe Umarell::CLI do
         key = 'abc' # trufflehog:ignore
         # simplecov:disable branch
         // biome-ignore lint/suspicious/noDebugger: wanted
+        <%# herb:disable html-tag-name-lowercase %>
+        <%# herb:linter ignore %>
       TEXT
 
       expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') }).to eq(
         [[1, 'rubocop'], [2, 'reek'], [4, 'simplecov'], [5, 'shellcheck'], [6, 'hadolint'], [7, 'zizmor'],
-         [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov'], [11, 'biome']]
+         [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov'], [11, 'biome'], [12, 'herb'],
+         [13, 'herb']]
       )
     end
 

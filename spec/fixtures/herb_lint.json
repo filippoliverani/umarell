@@ -1,0 +1,40 @@
+{
+  "offenses": [
+    {
+      "filename": "app/views/a.html.erb",
+      "message": "Opening tag `<div>` at (1:1) doesn't have a matching closing tag `</div>` in the same scope. (`MISSING_CLOSING_TAG_ERROR`)",
+      "location": {
+        "start": {
+          "line": 1,
+          "column": 0
+        },
+        "end": {
+          "line": 1,
+          "column": 5
+        }
+      },
+      "severity": "error",
+      "code": "parser-no-errors",
+      "source": "linter"
+    }
+  ],
+  "summary": {
+    "filesChecked": 1,
+    "filesWithOffenses": 1,
+    "totalErrors": 1,
+    "totalWarnings": 0,
+    "totalInfo": 0,
+    "totalHints": 0,
+    "totalIgnored": 0,
+    "totalOffenses": 1,
+    "totalNotReported": 0,
+    "ruleCount": 161
+  },
+  "timing": {
+    "startTime": "2026-12-29T11:17:53.239Z",
+    "duration": 21
+  },
+  "completed": true,
+  "clean": false,
+  "message": null
+}
