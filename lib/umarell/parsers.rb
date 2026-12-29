@@ -115,9 +115,7 @@ module Umarell
       Offense.new(tool: 'smells', file:, line:, rule: issue.fetch('ruleKey'), message: issue.fetch('message'))
     end
 
-    def places(locations)
-      locations.map { |location| [location.fetch('path'), location.dig('range', 'startLine')] }
-    end
+    def places(locations) = locations.map { |location| [location.fetch('path'), location.dig('range', 'startLine')] }
 
     # The complexity and the lines of code of the whole tree
     def qlty_metrics(output)

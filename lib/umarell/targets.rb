@@ -49,9 +49,7 @@ module Umarell
     end
 
     # True when the project is handed over folder by folder, and the glob would not match inside each
-    def anchored?(request, glob)
-      request.whole_project? && request.vendored? && !glob.start_with?('**/')
-    end
+    def anchored?(request, glob) = request.whole_project? && request.vendored? && !glob.start_with?('**/')
 
     # The files themselves, because erb_lint applies a glob inside each folder it is given
     def anchored_templates(project, glob)
