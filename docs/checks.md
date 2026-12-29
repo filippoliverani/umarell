@@ -1,6 +1,6 @@
 # Umarell's own checks
 
-`cassettes`, `escapes`, `npm-lockfile` and `specs` are part of umarell and need nothing installed. `npm-lockfile` fails the run on a finding. The other three are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
+`cassettes`, `escapes`, `npm-lockfile` and `specs` are part of umarell and need nothing installed. `npm-lockfile` fails the run on a finding. The other three are advisory: they print what they found and leave the exit status alone. `cassettes` and `escapes` fail the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false` or `escapes.advisory: false`. To leave one out, run `umarell --except cassettes`.
 
 `escapes` needs a git repository, and so does `cassettes` unless you name the files to check.
 

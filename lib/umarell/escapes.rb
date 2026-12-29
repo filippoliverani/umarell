@@ -51,17 +51,18 @@ module Umarell
     IDLE = /\A(?:#.*|"brakeman_version":.*|[\[\]{},]*)\z/
     LIMITS = Config::FILE
 
-    def self.analysis(_tool, request, paths)
+    def self.analysis(tool, request, paths)
       changes = Changes.new(request.base)
       offenses = new(paths, base: changes.merge_base, limits: request.config.limits).found
-      [Result.new(status: 0, stdout: report(offenses, changes.base_ref), offenses:)]
+      [Result.new(status: tool.advisory? || offenses.empty? ? 0 : 1, offenses:,
+                  stdout: report(offenses, changes.base_ref, tool))]
     end
 
-    def self.report(offenses, base_ref)
+    def self.report(offenses, base_ref, tool)
       lines = offenses.map { |offense| "#{offense}\n" }
       return '' if lines.empty?
 
-      "#{lines.join}Suppressions added since #{base_ref}: #{lines.size}, advisory\n"
+      "#{lines.join}Suppressions added since #{base_ref}: #{lines.size}#{', advisory' if tool.advisory?}\n"
     end
     private_class_method :report
 

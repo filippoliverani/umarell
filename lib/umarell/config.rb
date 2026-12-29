@@ -107,6 +107,7 @@ module Umarell
         ) }
       ),
       'cassettes' => Section.new(keys: { 'advisory' => Setting.flag }),
+      'escapes' => Section.new(keys: { 'advisory' => Setting.flag }),
       'erb_lint' => Section.new(keys: { 'cache' => Setting.flag }),
       'coverage' => Section.new(
         keys: { 'report' => Setting.new('a path', ->(value) { value.is_a?(String) && !value.strip.empty? }) }

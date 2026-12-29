@@ -1874,6 +1874,21 @@ describe Umarell::CLI do
       expect(status).to eq(0)
     end
 
+    it 'fails on an added suppression when .umarell.yml says so' do
+      write_files('.umarell.yml' => "escapes:\n  advisory: false\n", 'a.rb' => "a = 1\n")
+      commit_all
+      write_files('a.rb' => "a = 1 # rubocop:disable Lint/UselessAssignment\n")
+      failing = request.with(files: ['a.rb'])
+      status = nil
+
+      expect { status = run_cli(failing) }
+        .to output(/^Suppressions added since main: 1\n.*^escapes  failed  0\.0s$/m).to_stdout
+      expect(status).to eq(1)
+      expect { run_cli(failing.with(format: :github)) }.to output(/^::error file=a\.rb,line=1/).to_stdout
+      expect(document { run_cli(failing.with(format: :json)) }.fetch('tools'))
+        .to eq([{ 'name' => 'escapes', 'status' => 'failed', 'seconds' => 0.0 }])
+    end
+
     it 'leaves out a comment between two edits when the git configuration joins their hunks' do
       git('config', 'diff.interHunkContext', '5')
       write_files('a.rb' => "a = 1\n# :nocov:\nb = 1\n")

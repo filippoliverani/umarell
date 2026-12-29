@@ -14,6 +14,8 @@ qlty:
     complexity_per_1000_lines: 117.0
 cassettes:
   advisory: false
+escapes:
+  advisory: false
 erb_lint:
   cache: true
 coverage:
@@ -29,6 +31,7 @@ mutations:
 
 * `qlty.limits`: the highest `smells`, `debt_minutes` and `complexity_per_1000_lines` the project accepts. A reading above its limit fails `qlty`. A limit you leave out is not checked, and without any the tool is skipped. When a reading is well below its limit, `--verbose` says how far the limit can come down.
 * `cassettes.advisory`: `false` makes a `cassettes` finding fail the run. Default: `true`, which lists the findings and leaves the exit status alone.
+* `escapes.advisory`: `false` makes a suppression the change adds fail the run. Default: `true`, which lists the suppressions and leaves the exit status alone.
 * `erb_lint.cache`: `true` has erb_lint keep its results between whole-project runs. Default: `false`. [erb_lint](#erb_lint) says where the cache is and when a result in it can be wrong.
 * `coverage.report`: the file `umarell coverage` reads, the one undercover's SimpleCov formatter writes. Default: `coverage/coverage.json`. Set it when the project changes `SimpleCov.coverage_dir`. A relative path starts at the project's root directory. A `--simplecov` in a `.undercover` file does not change it.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
