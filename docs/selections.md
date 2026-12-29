@@ -23,6 +23,8 @@ With `-m`, `--changed`, a file or several targets, the tools get only the files 
 
 jscpd runs when a selected file is a template or a stylesheet. It then scans the whole project, to find the other copy of a block, and lists only the new duplicated blocks in the selected files. [Configuration](configuration.md#jscpd) has the details.
 
+A selection too large for one command line fails the tool with `too many files for one command, select fewer`.
+
 When the change only deletes files, `-m` and `--changed` still run: brakeman and qlty check what the deletion leaves, and the tools that work on files are skipped. `escapes` still runs when the deleted files include `.umarell.yml`.
 
 ### What brakeman lists for a selection

@@ -42,6 +42,7 @@ export const requirements = [
   ["jscpd 5.5.0 or newer"],
   ["`npm`, for `npm-audit`"],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
+  ["a network connection, for bundler-audit and `npm-audit`"],
   ["bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one."],
   ["Brakeman is skipped on a project without an `app` folder."],
 ];

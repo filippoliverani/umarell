@@ -109,6 +109,7 @@ A tool that failed, and an advisory tool with findings, gets a line that starts 
 * jscpd 5.5.0 or newer
 * `npm`, for `npm-audit`
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
+* a network connection, for bundler-audit and `npm-audit`
 
 Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page. Umarell looks for biome, herb-lint and jscpd in the project's `node_modules/.bin` first, then on the `PATH`.
 
@@ -225,7 +226,7 @@ Add `-a` to let rubocop, erb_lint, biome and herb-lint fix what they can. Withou
 A run prints what [Sample output](#sample-output) shows. Two options change how much:
 
 * `--verbose` prints the output of passing tools too.
-* `-q` also leaves out the `Running` line. It does not go together with `--verbose`.
+* `-q` leaves out the opening `Running` line. It does not go together with `--verbose`.
 
 The tools run at the same time, so the run takes about as long as its slowest tool. Each one prints when it and those before it have finished. With `-a` they run one after another.
 
@@ -256,15 +257,11 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 
 ### Which files each run checks
 
-* Without an option, umarell checks the whole project.
-* `-m` picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
-* `--changed` adds the files your branch committed since it left the base. The base is `origin/HEAD`, else `origin/main`, else `main`. On a stacked branch, name the branch below yours with `--base`.
+Without an option, umarell checks the whole project. `-m` checks the files you have not committed yet, and `--changed` adds the ones your branch committed.
 
-`-m` and `--changed` do not go together. With either, brakeman and qlty still read the whole project, because a change can cause a problem in a file it does not touch. jscpd reads it too, to find the other copy of a block.
+With either, brakeman and qlty still read the whole project, because a change can cause a problem in a file it does not touch. jscpd reads it too, to find the other copy of a block.
 
-bundler-audit downloads its advisory database and npm-audit asks the npm registry, so without a network connection a run that includes them fails.
-
-<a id="what-brakeman-lists-for-a-selection"></a>[Which files each run checks](docs/selections.md) has the rules for each tool, and for a change that only deletes files.
+<a id="what-brakeman-lists-for-a-selection"></a>[Which files each run checks](docs/selections.md) says how umarell finds the base, and has the rules for each tool and for a change that only deletes files.
 
 ### Options
 
@@ -304,6 +301,8 @@ Commands, each with its own --help:
 * `130`: you stopped the run with ctrl-c.
 
 A skipped tool does not fail the run, and neither does an advisory one: `smells`, `specs` and jscpd print what they found and leave the exit status alone, and so do `cassettes` and `escapes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped. A tool with nothing to check is still skipped.
+
+An advisory tool fails the run when it cannot finish, for example because `.qlty/qlty.toml` is broken.
 
 The subcommands have [their own statuses](docs/specs.md).
 
@@ -363,7 +362,12 @@ Each needs some setup in the project first, which [Checking the specs](docs/spec
 
 ## Configuration
 
-Each tool reads its own file, named in the [tables above](#tools-included). Umarell brings its own configuration for RuboCop when the project has none, and for reek when a Rails application has none. Without a Biome configuration, biome reads Tailwind 4 syntax and leaves `vendor/` out: [Biome](docs/configuration.md#biome) has the details.
+Each tool reads its own file, named in the [tables above](#tools-included). Where the project says nothing, umarell brings its own settings:
+
+* a configuration for [RuboCop](docs/configuration.md#rubocop), and one for [reek](docs/configuration.md#reek) in a Rails application
+* the confidence level of [brakeman](docs/configuration.md#brakeman)
+* Tailwind 4 syntax for [biome](docs/configuration.md#biome), which also leaves `vendor/` out
+* the formats, the smallest block and the ignored files of [jscpd](docs/configuration.md#jscpd)
 
 An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether `cassettes` and `escapes` can fail the run, the erb_lint cache, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) lists every key.
 
