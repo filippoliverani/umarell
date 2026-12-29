@@ -53,9 +53,7 @@ module Umarell
 
     def self.analysis(_tool, request, paths)
       changes = Changes.new(request.base)
-      escapes = new(paths, base: changes.merge_base, limits: request.config.limits)
-      offenses = escapes.added
-      offenses += escapes.raised if paths.include?(LIMITS)
+      offenses = new(paths, base: changes.merge_base, limits: request.config.limits).found
       [Result.new(status: 0, stdout: report(offenses, changes.base_ref), offenses:)]
     end
 
@@ -74,6 +72,12 @@ module Umarell
       @changes = LineChanges.new(base)
     end
 
+    def found
+      @paths.include?(LIMITS) ? added + raised : added
+    end
+
+    private
+
     # The comments and the ignore file lines the change adds, in file order
     def added
       existing = @paths.select { |path| File.file?(path) }
@@ -88,8 +92,6 @@ module Umarell
                     message: "#{name} limit was #{limit}, now #{@limits.fetch(name, 'none')}")
       end
     end
-
-    private
 
     # One offense for the lines the change adds to an ignore file
     def listed(path)
