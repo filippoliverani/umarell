@@ -2,6 +2,7 @@
 
 require 'json'
 
+require_relative 'binary'
 require_relative 'clock'
 require_relative 'command'
 require_relative 'git'
@@ -9,13 +10,10 @@ require_relative 'outcome'
 require_relative 'targets'
 
 module Umarell
-  # A tool needs a binary that is not on the PATH
-  class MissingBinary < StandardError; end
-
   # Everything umarell knows about one bundled tool
   Tool = Data.define(
     :name, :options, :config_options, :command_options, :autofix_options, :json_options, :targets, :analysis,
-    :parser, :advisory, :requires, :summary
+    :parser, :advisory, :binary, :summary
   ) do
     def initialize(name:, **row)
       super(**self.class::DEFAULTS, name:, **row)
@@ -38,7 +36,7 @@ module Umarell
     # The tool's one command on these paths. A leading dash would make a path an option
     def command(request, paths)
       paths = paths.map { |path| path.start_with?('-') ? "./#{path}" : path }
-      Command.new(name, arguments(request) + paths, **command_options.call(request))
+      Command.new(program, arguments(request) + paths, **command_options.call(request))
     end
 
     def offenses(output)
@@ -63,16 +61,15 @@ module Umarell
     end
 
     def analyze(request, paths, &)
-      check_binaries
+      program
       Outcome.run(self, analysis.call(self, request, paths, &))
     rescue CommandFailed => error
       Outcome.run(self, [error.result])
     end
 
-    def check_binaries
-      requires.each do |binary, install_page|
-        raise MissingBinary, "#{binary} is not installed: #{install_page}" unless Command.installed?(binary)
-      end
+    # What the row runs: its binary, or the command its name is. Raises when the binary is missing
+    def program
+      binary ? binary.program : name
     end
 
     def arguments(request)
@@ -90,6 +87,6 @@ module Umarell
   Tool::DEFAULTS = {
     options: [], config_options: ->(_request) { [] }, command_options: ->(_request) { {} }, autofix_options: [],
     json_options: [], targets: Targets.files, analysis: Tool::COMMAND, parser: ->(_output) { [] }, advisory: false,
-    requires: {}, summary: ''
+    binary: nil, summary: ''
   }.freeze
 end

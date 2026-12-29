@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'arguments'
+require_relative 'binary'
 require_relative 'biome_defaults'
 require_relative 'brakeman_defaults'
 require_relative 'brakeman_scan'
@@ -33,7 +34,7 @@ module Umarell
   IN_PROJECT = ->(request) { { chdir: request.project } }
 
   # Both Qlty rows need the one binary
-  QLTY = { 'qlty' => 'https://github.com/qltysh/qlty#installation' }.freeze
+  QLTY = Binary.new(name: 'qlty', install_page: 'https://github.com/qltysh/qlty#installation')
 
   TOOLS = [
     Tool.new(name: 'bundler-audit', options: %w[check --update], config_options: BundlerAuditConfig.method(:options),
@@ -52,31 +53,37 @@ module Umarell
     Tool.new(name: 'reek', options: ['--force-exclusion'], config_options: ReekDefaults.method(:options),
              json_options: %w[--format json], parser: Parsers.method(:reek)),
     Tool.new(name: 'trufflehog',
-             requires: { 'trufflehog' => 'https://github.com/trufflesecurity/trufflehog#floppy_disk-installation' },
+             binary: Binary.new(name: 'trufflehog',
+                                install_page: 'https://github.com/trufflesecurity/trufflehog#floppy_disk-installation'),
              options: %w[filesystem --fail --fail-on-scan-errors --results=verified,unknown --no-update --json],
              command_options: IN_PROJECT, targets: Targets.method(:secrets), analysis: Secrets.method(:analysis),
              parser: Parsers.method(:trufflehog)),
-    Tool.new(name: 'shellcheck', requires: { 'shellcheck' => 'https://github.com/koalaman/shellcheck#installing' },
+    Tool.new(name: 'shellcheck',
+             binary: Binary.new(name: 'shellcheck', install_page: 'https://github.com/koalaman/shellcheck#installing'),
              command_options: IN_PROJECT, targets: Targets.method(:shell_scripts), json_options: %w[--format json],
              parser: Parsers.method(:shellcheck)),
-    Tool.new(name: 'hadolint', requires: { 'hadolint' => 'https://github.com/hadolint/hadolint#install' },
+    Tool.new(name: 'hadolint',
+             binary: Binary.new(name: 'hadolint', install_page: 'https://github.com/hadolint/hadolint#install'),
              command_options: IN_PROJECT, targets: Targets.method(:dockerfiles), json_options: %w[--format json],
              parser: Parsers.method(:hadolint)),
     Tool.new(name: 'actionlint',
-             requires: { 'actionlint' => 'https://github.com/rhysd/actionlint/blob/main/docs/install.md' },
+             binary: Binary.new(name: 'actionlint',
+                                install_page: 'https://github.com/rhysd/actionlint/blob/main/docs/install.md'),
              command_options: IN_PROJECT, targets: Targets.method(:workflows),
              json_options: ['-format', '{{json .}}'], parser: Parsers.method(:actionlint)),
-    Tool.new(name: 'zizmor', requires: { 'zizmor' => 'https://docs.zizmor.sh/installation/' },
+    Tool.new(name: 'zizmor',
+             binary: Binary.new(name: 'zizmor', install_page: 'https://docs.zizmor.sh/installation/'),
              options: ['--offline'], command_options: IN_PROJECT, targets: Targets.method(:github_automation),
              json_options: %w[--format json], parser: Parsers.method(:zizmor)),
-    Tool.new(name: 'biome', requires: { 'biome' => 'https://biomejs.dev/installation/install-biome/' },
+    Tool.new(name: 'biome',
+             binary: Binary.new(name: 'biome', install_page: 'https://biomejs.dev/installation/install-biome/'),
              options: %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched],
              config_options: BiomeDefaults.method(:options), command_options: IN_PROJECT,
              autofix_options: ['--write'], targets: Targets.method(:web_sources),
              json_options: ['--reporter=rdjson'], parser: Parsers.method(:biome)),
-    Tool.new(name: 'smells', requires: QLTY, advisory: true, targets: Targets.method(:smell_sources),
+    Tool.new(name: 'smells', binary: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),
-    Tool.new(name: 'qlty', requires: QLTY, targets: Targets.method(:limited_project),
+    Tool.new(name: 'qlty', binary: QLTY, targets: Targets.method(:limited_project),
              analysis: QualityLimits.method(:analysis)),
     Tool.new(name: 'cassettes', advisory: true, targets: Targets.method(:cassettes),
              analysis: Cassettes.method(:analysis)),
