@@ -4,6 +4,7 @@ require 'json'
 
 require_relative 'brakeman_report'
 require_relative 'herb_config'
+require_relative 'npm_advisories'
 require_relative 'offense'
 require_relative 'undercover_warning'
 
@@ -97,6 +98,8 @@ module Umarell
     end
 
     def herb_lint(output) = HerbConfig.offenses(JSON.parse(output))
+
+    def npm_audit(output) = NpmAdvisories.offenses(JSON.parse(output))
 
     def reek_smells(output) = reek(output).map { |offense| Smell.of(offense.with(tool: 'smells')) }
 

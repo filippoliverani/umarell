@@ -18,6 +18,7 @@
     { "name": "zizmor", "status": "skipped" },
     { "name": "biome", "status": "skipped" },
     { "name": "herb-lint", "status": "skipped" },
+    { "name": "npm-audit", "status": "skipped" },
     { "name": "smells", "status": "skipped" },
     { "name": "qlty", "status": "skipped" },
     { "name": "cassettes", "status": "skipped" },
@@ -49,6 +50,7 @@ Every offense has `tool`, `file`, `line`, `rule` and `message`. These tools fill
 | bundler-audit | `Gemfile.lock` and `null` | the advisory's id, or `insecure_source` |
 | trufflehog | where the secret is | the detector; the secret is never in the document |
 | herb-lint | where the offense is | Herb's rule, such as `parser-no-errors` |
+| npm-audit | `package-lock.json` and `null` | the advisory's id, such as `GHSA-xvch-5gv4-984h`. A failed run also lists the advisories below the project's `audit-level`, a passed one lists none |
 | `qlty` | `null` and `null` | the limit's key, such as `smells` |
 | `cassettes` | the cassette and `null` | one of [its rules](checks.md#cassettes) |
 | `escapes` | the added line; `.umarell.yml` and `null` for a Qlty limit | the tool it silences, such as `rubocop` |
@@ -64,7 +66,7 @@ The [subcommands](specs.md) print the same document with one entry in `tools`.
 Run umarell from the project's root directory and every `file` is relative to it. In a project with a `vendor/bundle` folder, reek's paths start with `./` when it analyzes the whole project. With a folder as the target, as in `umarell some/app --format json`, the paths have two bases:
 
 * rubocop, erb_lint and reek: the current directory, as in `some/app/lib/a.rb`.
-* brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint and `cassettes`: the target, as in `lib/a.rb`.
+* brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit and `cassettes`: the target, as in `lib/a.rb`.
 
 ## Claude Code hook
 

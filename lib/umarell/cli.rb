@@ -13,6 +13,7 @@ require_relative 'erb_lint_cache'
 require_relative 'escapes'
 require_relative 'herb_config'
 require_relative 'mutations'
+require_relative 'npm_advisories'
 require_relative 'outcome'
 require_relative 'parsers'
 require_relative 'quality_limits'
@@ -90,6 +91,12 @@ module Umarell
                                 folder: Binary::NODE_MODULES),
              command_options: IN_PROJECT, autofix_options: ['--fix'], targets: Targets.method(:herb_templates),
              json_options: ['--json'], analysis: HerbConfig.method(:analysis), parser: Parsers.method(:herb_lint)),
+    # No config_options: in the project's .npmrc include=dev wins over --omit=dev, and audit-level sets what fails
+    Tool.new(name: 'npm-audit',
+             binary: Binary.new(name: 'npm',
+                                install_page: 'https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/'),
+             options: %w[audit --omit=dev], command_options: IN_PROJECT, targets: Targets.method(:npm_locked_project),
+             json_options: ['--json'], analysis: NpmAdvisories.method(:analysis), parser: Parsers.method(:npm_audit)),
     Tool.new(name: 'smells', binary: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),
     Tool.new(name: 'qlty', binary: QLTY, targets: Targets.method(:limited_project),

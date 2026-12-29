@@ -14,6 +14,7 @@
 - With `-m`, `--changed`, a file or several targets, erb_lint gets the selected files that match the `glob` of `.erb_lint.yml`. Umarell picked them with erb_lint's default pattern whatever the file said. A project whose `glob` names more than `*.html.erb` gets those files linted too, so a run that passed can fail now. Without a `glob` nothing changes.
 - In a project with a `vendor/bundle` folder, erb_lint honors a `glob` in `.erb_lint.yml` that starts with a folder name, such as `app/views/**/*.erb`. It matched nothing there and the check passed. Those templates are linted now, so a run that passed can fail.
 - When `herb-lint` is installed, in the project's `node_modules` or on the `PATH`, umarell runs it on the templates Herb's configuration selects. An offense at the project's `failLevel`, `error` by default, fails the run, so a run that passed can fail now. With `--strict` a missing `herb-lint` binary fails the run when there are templates to lint: install it, or leave the tool out with `--except herb-lint`. [Configuration](docs/configuration.md#herb) has the details.
+- In a project with a `package-lock.json`, umarell runs `npm audit --omit=dev` when `npm` is installed, on a whole project or when the lockfile is among the selected files. An advisory in a production dependency fails the run, so a run that passed can fail now. `audit-level` and `include` in the project's `.npmrc` set what fails and what is audited. It needs the network. The tool is named `npm-audit`, and `--except npm-audit` leaves it out.
 
 ### Added
 

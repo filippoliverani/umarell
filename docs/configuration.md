@@ -144,3 +144,10 @@ On a whole project herb-lint gets the project folder and applies its own pattern
 herb-lint works from one root folder, and umarell finds it by the same rule: the nearest folder with a `.herb.yml`, going up from the template, or else the nearest one with a `.git`, `.herb`, `Gemfile`, `package.json`, `Rakefile`, `README.md`, `*.gemspec` or `config/application.rb`. That root can be a folder of the project, such as an engine with its own `README.md`, or a folder above it. The patterns and levels of `.herb.yml` apply from there. When the selected templates have more than one root, umarell runs herb-lint once for each. In a text run herb-lint names files from its root, and umarell prints a line such as `File names below start from engines/blog` above them. The other formats name files from the project.
 
 A pattern that starts with `!`, or one such as `!(a|b)`, has no effect on that choice. When Herb excludes a selected file through one of them, herb-lint checks none of the selected files and passes, so write the pattern without it.
+
+## npm-audit
+
+Umarell runs `npm audit --omit=dev` in the project's folder. npm reads the project's `.npmrc`, and two of its keys change the result:
+
+* `audit-level` sets the lowest severity that fails the run, such as `audit-level=high`. Without it, any vulnerability does.
+* `include=dev` adds the development packages, which umarell leaves out otherwise.

@@ -43,6 +43,20 @@ describe Umarell::Parsers do
     )
   end
 
+  it "reads npm audit's advisories" do
+    offenses = described_class.npm_audit(fixture('npm_audit.json'))
+
+    expect(offenses.size).to eq(6)
+    expect(offenses).to include(
+      Umarell::Offense.new(tool: 'npm-audit', file: 'package-lock.json', line: nil, rule: 'GHSA-xvch-5gv4-984h',
+                           message: 'minimist >=1.0.0 <1.2.6: Prototype Pollution in minimist')
+    )
+  end
+
+  it "reads no advisory from npm's error document" do
+    expect(described_class.npm_audit('{"error":{"code":"ENOLOCK"}}')).to eq([])
+  end
+
   it 'reads reek smells' do
     expect(described_class.reek(fixture('reek.json'))).to include(
       Umarell::Offense.new(tool: 'reek', file: 'b.rb', line: 3, rule: 'NilCheck', message: 'A#m performs a nil-check')

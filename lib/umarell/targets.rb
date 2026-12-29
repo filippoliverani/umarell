@@ -70,6 +70,11 @@ module Umarell
     # Bundler-audit reads the lockfile, so under a selection it runs when the lockfile is part of it
     def locked_project(request) = locked(request, 'Gemfile.lock')
 
+    def npm_locked_project(request)
+      lockfile = 'package-lock.json'
+      File.file?(File.join(request.project, lockfile)) ? locked(request, lockfile) : Target.none("no #{lockfile}")
+    end
+
     def locked(request, lockfile)
       return project(request) if request.whole_project? || relative(request.files).include?(lockfile)
 

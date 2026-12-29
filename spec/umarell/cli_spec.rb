@@ -180,11 +180,12 @@ describe Umarell::CLI do
       zizmor         skipped  no supported files
       biome          skipped  no supported files
       herb-lint      skipped  no supported files
+      npm-audit      skipped  no package-lock.json
       smells         skipped  no .qlty/qlty.toml
       qlty           skipped  no limit set in .umarell.yml
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
-      ==> 1 failed, 2 passed, 13 skipped in 0.0s
+      ==> 1 failed, 2 passed, 14 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -389,6 +390,48 @@ describe Umarell::CLI do
       run_cli(Umarell::Request.new(files: ['./Gemfile.lock', 'a.rb'], selection: :targets))
 
       expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
+    it 'skips npm-audit in a project without package-lock.json' do
+      expect { run_cli(Umarell::Request.new) }.to output(/^npm-audit +skipped  no package-lock\.json$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new).with('npm', any_args)
+    end
+
+    it 'runs npm-audit when package-lock.json is among the targets' do
+      write_files('package-lock.json' => '{}')
+
+      run_cli(Umarell::Request.new(files: ['./package-lock.json', 'a.rb'], selection: :targets))
+
+      expect(Umarell::Command).to have_received(:new).with('npm', %w[audit --omit=dev], chdir: './')
+    end
+
+    it 'skips npm-audit when package-lock.json is not selected' do
+      write_files('package-lock.json' => '{}')
+
+      expect { run_cli(Umarell::Request.new(files: ['a.rb'], selection: :targets)) }
+        .to output(/^npm-audit +skipped  package-lock\.json is not among the selected files$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new).with('npm', any_args)
+    end
+
+    it "lists npm-audit's advisories" do
+      write_files('package-lock.json' => '{}')
+      found = success.with(status: 1, stdout: fixture('npm_audit.json'))
+      status = nil
+
+      expect(document { status = run_cli(Umarell::Request.new(only: ['npm-audit'], format: :json), 'npm' => found) })
+        .to include('offenses' => include(
+          { 'tool' => 'npm-audit', 'file' => 'package-lock.json', 'line' => nil, 'rule' => 'GHSA-xvch-5gv4-984h',
+            'message' => 'minimist >=1.0.0 <1.2.6: Prototype Pollution in minimist' }
+        ))
+      expect(status).to eq(1)
+    end
+
+    it "leaves out the advisories the project's audit-level accepts" do
+      write_files('package-lock.json' => '{}')
+      accepted = success.with(stdout: fixture('npm_audit.json'))
+
+      expect(document { run_cli(Umarell::Request.new(only: ['npm-audit'], format: :json), 'npm' => accepted) })
+        .to include('tools' => [include('name' => 'npm-audit', 'status' => 'passed')], 'offenses' => [])
     end
 
     it 'says so and runs no tool when nothing changed' do
@@ -676,6 +719,7 @@ describe Umarell::CLI do
           { 'name' => 'zizmor', 'status' => 'skipped' },
           { 'name' => 'biome', 'status' => 'skipped' },
           { 'name' => 'herb-lint', 'status' => 'skipped' },
+          { 'name' => 'npm-audit', 'status' => 'skipped' },
           { 'name' => 'smells', 'status' => 'skipped' },
           { 'name' => 'qlty', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
@@ -747,7 +791,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 11 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 12 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -789,7 +833,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 11 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 12 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
