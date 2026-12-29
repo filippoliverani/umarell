@@ -5,6 +5,8 @@ require 'fileutils'
 # Builds a real git repository in the current directory
 module GitRepository
   IDENTITY = %w[-c user.name=Umarell -c user.email=umarell@example.com -c commit.gpgsign=false].freeze
+  # Kept from before a spec stubs it
+  NEW_COMMAND = Umarell::Command.method(:new)
 
   module_function
 
@@ -30,10 +32,9 @@ module GitRepository
     `git status --short`.lines.map(&:chomp).sort
   end
 
-  # Umarell's own git commands for a spec that stubs them. Ask for it before the stub replaces Command.new
+  # Umarell's own git commands for a spec that stubs them
   def real_git
-    command = Umarell::Command.method(:new)
-    ->(arguments, options) { command.call('git', arguments, **options).run }
+    ->(arguments, options) { NEW_COMMAND.call('git', arguments, **options).run }
   end
 
   def git(*)

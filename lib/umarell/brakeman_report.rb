@@ -40,6 +40,12 @@ module Umarell
 
     def empty? = warnings.empty?
 
+    # False when brakeman could not read a file, which it may read the next time: a slow machine is enough
+    def complete? = @report.fetch('errors').empty?
+
+    # The brakeman and the Ruby that made the report
+    def versions = @report.fetch('scan_info', {}).values_at('brakeman_version', 'ruby_version').map(&:to_s)
+
     def notes = @report.fetch('notes', '')
 
     def offenses

@@ -108,6 +108,18 @@ Umarell passes `-w2` unless `config/brakeman.yml` sets `:min_confidence:`, so by
 
 Brakeman reads `config/brakeman.yml` by itself. Put what narrows the scan there, such as `:only_files:` and `:skip_files:`. With no warning left outside the selected files, a run under `-m`, `--changed` or targets scans once and does not scan the base.
 
+Umarell keeps Brakeman's report on the base in `umarell/brakeman` under `$XDG_CACHE_HOME`, or under `~/.cache`, never in the project. The report holds the warnings with their code, and only your user can read the file. The next run that needs the base takes the report from there. Umarell scans the base again when one of these changes:
+
+* the files of the base
+* the version of umarell, of Brakeman or of Ruby
+* the options umarell passes to Brakeman
+* `BUNDLE_GEMFILE`
+* a `Gemfile.lock` git ignores
+* `~/.brakeman/config.yml` or `/etc/brakeman/config.yml`
+* the day, because Brakeman warns when a Rails or Ruby version nears its end of life
+
+Umarell does not keep a report when Brakeman could not read a file of the base, or when the configuration sets `:ignore_file:`, which Brakeman looks for in the current folder and not in the base. When umarell cannot write the folder, it scans the base in every run that needs it. Each time it saves a report it deletes those older than a day. You can delete the folder at any time.
+
 When git ignores `Gemfile.lock`, the base has none, and umarell scans the base with the lockfile the project has now. A gem whose version changed there does not add a warning under a selection. `umarell --only brakeman` lists every warning on the lockfile.
 
 ## Biome

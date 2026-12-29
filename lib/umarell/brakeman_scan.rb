@@ -4,23 +4,26 @@ require 'fileutils'
 require 'json'
 
 require_relative 'base_tree'
+require_relative 'brakeman_inputs'
+require_relative 'brakeman_report'
 require_relative 'changes'
 require_relative 'git'
 require_relative 'parsers'
+require_relative 'saved_report'
 require_relative 'targets'
 require_relative 'tool'
+require_relative 'version'
 
 module Umarell
   # What brakeman finds in the tree of the base, with the ignore file and the configuration that tree has
   class BrakemanBase
     # Brakeman's exit status for a folder that holds no application
     NO_APPLICATION = 4
-    LOCKFILE = 'Gemfile.lock'
     # Copies the lockfile git ignores into a tree that has none, so that its warnings do not all look new
     LOCK = lambda do |tree|
-      copy = File.join(tree, LOCKFILE)
-      ignored = Git.list('ls-files', '-z', '--others', '--ignored', '--exclude-standard', '--', LOCKFILE)
-      FileUtils.cp(LOCKFILE, copy) if ignored.any? && !File.exist?(copy)
+      lockfile = BrakemanInputs::LOCKFILE
+      copy = File.join(tree, lockfile)
+      FileUtils.cp(lockfile, copy) if BrakemanInputs.ignored_lockfile.any? && !File.exist?(copy)
     end
 
     def initialize(tool, request)
@@ -33,7 +36,8 @@ module Umarell
     def lacking(warnings)
       return warnings if warnings.empty?
 
-      warnings.since(report).noting("brakeman warnings in other files that #{changes.base_ref} does not have")
+      warnings.since(report(warnings.versions))
+              .noting("brakeman warnings in other files that #{changes.base_ref} does not have")
     rescue Git::Error => error
       raise if @request.strict?
 
@@ -42,9 +46,19 @@ module Umarell
 
     private
 
-    def report
-      scan = BaseTree.open(changes.merge_base) { |tree| scan_of(tree) }
-      scan.status == NO_APPLICATION ? BrakemanReport.none : Parsers.brakeman_report(scan.stdout)
+    # From an earlier run when nothing that decides it has changed
+    def report(versions)
+      base = changes.merge_base
+      options = @tool.options + @tool.json_options
+      saved = SavedReport.new([VERSION, *versions, *options, *BrakemanInputs.of(base)])
+      saved.read || BaseTree.open(base) { |tree| report_on(tree, saved) }
+    end
+
+    def report_on(tree, saved)
+      scan = scan_of(tree)
+      return BrakemanReport.none if scan.status == NO_APPLICATION
+
+      saved.keep(scan.stdout) { BrakemanInputs.complete?(tree) }
     rescue JSON::ParserError
       raise CommandFailed, scan
     end

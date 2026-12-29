@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require 'date'
 require 'json'
 require 'tmpdir'
 
@@ -663,6 +664,104 @@ describe Umarell::CLI do
                            a_string_including('umarell-base')])
     end
 
+    it 'does not scan an unchanged base again, and finds the same' do
+      expect(base_scans).to eq([1, [1, [view_offense]]])
+      expect(base_scans).to eq([0, [1, [view_offense]]])
+    end
+
+    it 'scans a new base' do
+      expect(base_scans).to match([1, anything])
+      write_files('app/models/user.rb' => '')
+      commit_all
+
+      expect(base_scans).to match([1, anything])
+    end
+
+    it 'scans the base again with another version of brakeman' do
+      expect(base_scans(version: '8.1.1')).to match([1, anything])
+      expect(base_scans(version: '8.1.2')).to match([1, anything])
+    end
+
+    it 'scans the base again when the lockfile git ignores changes' do
+      write_files('.gitignore' => "Gemfile.lock\n", 'Gemfile.lock' => 'rails 7')
+      commit_all
+
+      expect(base_scans).to match([1, anything])
+      write_files('Gemfile.lock' => 'rails 8')
+      expect(base_scans).to match([1, anything])
+    end
+
+    it 'scans the base again when the brakeman configuration of the home folder changes' do
+      require 'brakeman'
+      stub_const('Brakeman::CONFIG_FILES', [File.expand_path('home.yml')])
+
+      expect(base_scans).to match([1, anything])
+      write_files('home.yml' => ":skip_files:\n  - app/models/\n")
+      expect(base_scans).to match([1, anything])
+    end
+
+    it 'scans the base again the next day, when a version can have reached its end of life, and drops the old report' do
+      base_scans
+      report = Dir['caches/umarell/brakeman/*'].first
+      File.utime(Time.now - 90_000, Time.now - 90_000, report)
+      allow(Date).to receive(:today).and_return(Date.today + 1)
+
+      expect(base_scans).to match([1, anything])
+      expect(Dir['caches/umarell/brakeman/*']).to contain_exactly(satisfy { |path| path != report })
+    end
+
+    it 'scans the base again after a scan that could not read every file' do
+      errors = [{ 'error' => 'Parsing app/a.rb took too long' }]
+
+      expect(base_scans(errors:)).to match([1, anything])
+      expect(base_scans).to match([1, anything])
+    end
+
+    it 'scans the base each time when its configuration names an ignore file, which brakeman reads outside the base' do
+      write_files('config/brakeman.yml' => ":ignore_file: config/ours.ignore\n")
+      commit_all
+
+      expect(base_scans).to match([1, anything])
+      expect(base_scans).to match([1, anything])
+    end
+
+    it 'scans the base again when the saved report is damaged' do
+      base_scans
+      File.write(Dir['caches/umarell/brakeman/*'].first, '{"warnings":')
+
+      expect(base_scans).to eq([1, [1, [view_offense]]])
+      expect(base_scans).to eq([0, [1, [view_offense]]])
+    end
+
+    it 'keeps the saved report from other users' do
+      base_scans
+
+      expect(Dir['caches/umarell/brakeman/*'].map { |path| File.stat(path).mode & 0o777 }).to eq([0o600])
+    end
+
+    it 'compares with the base when the cache folder cannot be written' do
+      write_files('caches' => '')
+
+      expect(base_scans).to eq([1, [1, [view_offense]]])
+    end
+
+    # How many times a run scans the base, and what the run finds
+    def base_scans(**report)
+      scanned = []
+      found = status_and_offenses(request, 'brakeman' => scan_noting(scanned, **report), 'git' => real_git)
+      [scanned.count { |folder| folder != './' }, found]
+    end
+
+    # A scan that adds its folder to the list, and warns about the view in the working tree only
+    def scan_noting(scanned, version: '8.1.1', errors: [])
+      lambda do |arguments, _options|
+        scanned << arguments.last
+        next report_of([in_the_view], version:) if scanned.last == './'
+
+        report_of([], version:, errors:)
+      end
+    end
+
     def status_and_offenses(request, results)
       status = nil
       offenses = document { status = run_cli(request, results) }.fetch('offenses')
@@ -689,8 +788,10 @@ describe Umarell::CLI do
       [in_the_model.merge('file' => 'Gemfile.lock')]
     end
 
-    def report_of(warnings)
-      success.with(status: warnings.empty? ? 0 : 3, stdout: JSON.generate('warnings' => warnings, 'errors' => []))
+    def report_of(warnings, errors: [], version: '8.1.1')
+      report = { 'scan_info' => { 'brakeman_version' => version, 'ruby_version' => '4.1.0' }, 'warnings' => warnings,
+                 'errors' => errors }
+      success.with(status: warnings.empty? ? 0 : 3, stdout: JSON.generate(report))
     end
   end
 
