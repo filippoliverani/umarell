@@ -13,7 +13,7 @@ const icon = await getImage({ src: ruby, width: 64, height: 64, format: "png" })
 const card = await getImage({ src: picture, width: 1200, height: 630, fit: "cover", format: "jpeg" });
 const cardUrl = new URL(card.src, Astro.site).href;
 const title = "Umarell: all-in-one quality gate for agent-written Ruby";
-const description = "One command runs up to 19 checks on the Ruby or Rails code your coding agent changed, lists the suppressions it added and exits 1 when a check fails.";
+const description = "One command runs up to 20 checks on the Ruby or Rails code your coding agent changed, lists the suppressions it added and exits 1 when a check fails.";
 const pictureAlt = "An old man in a flat cap and a trench coat stands beside a Bologna portico, hands clasped behind his back, watching builders on scaffolding assemble a giant red ruby behind an orange safety fence.";
 const github = "https://github.com/filippoliverani/umarell";
 const rubygems = "https://rubygems.org/gems/umarell";
@@ -63,6 +63,7 @@ const checks = [
     ["npm-audit", "npm packages in `package-lock.json` with known vulnerabilities"],
     ["smells", "Code smells your change adds, without failing the run"],
     ["qlty", "Smells, debt and complexity above the limits you set"],
+    ["jscpd", "Duplicated ERB, HTML, CSS and SCSS your change adds, without failing the run"],
   ]],
 ];
 ---
@@ -105,7 +106,7 @@ const checks = [
           <div class="hero-text">
             <h1>The all-in-one quality gate for Ruby your coding agent writes</h1>
             <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your coding agent.</p>
-            <p><code>umarell -m</code> runs up to nineteen checks on the change and exits 1 when one of them fails. It lists the suppressions the agent added, such as <code>rubocop:disable</code>. Run your specs with SimpleCov, and <code>umarell coverage</code> fails when no spec ran a line the agent changed.</p>
+            <p><code>umarell -m</code> runs up to twenty checks on the change and exits 1 when one of them fails. It lists the suppressions the agent added, such as <code>rubocop:disable</code>. Run your specs with SimpleCov, and <code>umarell coverage</code> fails when no spec ran a line the agent changed.</p>
             <Install label="Install the gem:" command={install} />
             <p>Then run <code>umarell</code> in your project's folder.</p>
           </div>
@@ -118,7 +119,7 @@ const checks = [
           <div class="prose">
             <h2>What a run prints</h2>
             <p>Umarell runs the tools at the same time. Each one that failed or has advisory findings gets a line with its state, then its report. The last lines list every tool, then the totals.</p>
-            <p>This run has <code>-m</code>, so it checks the one file that changed. Thirteen tools are skipped. bundler-audit runs when the change touches <code>Gemfile.lock</code>, npm-audit and npm-lockfile found no <code>package-lock.json</code>, the smells check found no <code>.qlty/qlty.toml</code>, qlty has no limit set, and the other eight had no file of their kind to check.</p>
+            <p>This run has <code>-m</code>, so it checks the one file that changed. Fourteen tools are skipped. bundler-audit runs when the change touches <code>Gemfile.lock</code>, npm-audit and npm-lockfile found no <code>package-lock.json</code>, the smells check found no <code>.qlty/qlty.toml</code>, qlty has no limit set, and the other nine had no file of their kind to check.</p>
           </div>
           <pre class="terminal" tabindex="0"><code>{sample.split("\n").map((line, index) => <Fragment>{index > 0 && "\n"}{line.startsWith("==> ") ? <span class="mark">{line}</span> : line}</Fragment>)}</code></pre>
         </div>
@@ -182,8 +183,8 @@ const checks = [
       <section>
         <div class="wrap">
           <div class="prose">
-            <h2>Nineteen checks, one command</h2>
-            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. It looks for biome and herb-lint in the project's <code>node_modules</code> first. The cassettes, escapes, npm-lockfile and specs checks are umarell's own and need nothing. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules. A project without a RuboCop configuration gets umarell's, and a Rails application without a reek configuration gets umarell's too.</p>
+            <h2>Twenty checks, one command</h2>
+            <p>Installing umarell installs bundler-audit, brakeman, rubocop, erb_lint and reek. The others need a binary you install yourself, and umarell skips the ones it cannot find. It looks for biome, herb-lint and jscpd in the project's <code>node_modules</code> first. The cassettes, escapes, npm-lockfile and specs checks are umarell's own and need nothing. Each tool keeps reading its own configuration file, so a project that already has a <code>.rubocop.yml</code> keeps its rules. A project without a RuboCop configuration gets umarell's, and a Rails application without a reek configuration gets umarell's too.</p>
           </div>
           <table>
             <caption class="visually-hidden">The tools umarell runs and what each one reports</caption>
@@ -218,7 +219,7 @@ const checks = [
           </div>
           <div class="split">
             <div class="prose">
-              <p><code>-m</code> selects the files you changed and have not committed yet, so it fits a pre-commit hook. <code>--changed</code> adds the files your branch committed since it left the default branch. Most tools check only the selected files. Brakeman and qlty still analyze the whole project: brakeman lists the warnings in the files you selected and the new ones your change causes in other files, and qlty checks the project's limits.</p>
+              <p><code>-m</code> selects the files you changed and have not committed yet, so it fits a pre-commit hook. <code>--changed</code> adds the files your branch committed since it left the default branch. Most tools check only the selected files. Brakeman and qlty still analyze the whole project: brakeman lists the warnings in the files you selected and the new ones your change causes in other files, and qlty checks the project's limits. jscpd reads the whole project too, to find the other copy of a block.</p>
               <p><code>-a</code> lets rubocop, erb_lint, biome and herb-lint fix what they can. Without <code>-a</code>, umarell changes no file.</p>
               <p><code>--format json</code> prints one JSON document that a coding agent or a script can read. <a href={`${docs}/json-output.md`}>JSON output</a> describes it.</p>
             </div>
@@ -226,7 +227,7 @@ const checks = [
           </div>
           <div class="prose">
             <h3>What fails a run</h3>
-            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells and specs find never changes the exit status, and what cassettes and escapes find changes it only when <code>.umarell.yml</code> sets <code>cassettes.advisory</code> or <code>escapes.advisory</code> to <code>false</code>.</p>
+            <p>Umarell exits 0 when no tool failed, and 1 when one of them reports a problem or fails. A tool that is not installed is skipped, unless you add <code>--strict</code>. What smells, specs and jscpd find never changes the exit status, and what cassettes and escapes find changes it only when <code>.umarell.yml</code> sets <code>cassettes.advisory</code> or <code>escapes.advisory</code> to <code>false</code>.</p>
             <p><code>umarell</code> never runs your specs. Exit status 0 says that no check failed, and the code can still be wrong, so run the specs too.</p>
           </div>
         </div>

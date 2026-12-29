@@ -21,6 +21,7 @@
     { "name": "npm-audit", "status": "skipped" },
     { "name": "smells", "status": "skipped" },
     { "name": "qlty", "status": "skipped" },
+    { "name": "jscpd", "status": "skipped" },
     { "name": "cassettes", "status": "skipped" },
     { "name": "escapes", "status": "passed", "seconds": 0.1 },
     { "name": "npm-lockfile", "status": "skipped" },
@@ -53,6 +54,7 @@ Every offense has `tool`, `file`, `line`, `rule` and `message`. These tools fill
 | trufflehog | where the secret is | the detector; the secret is never in the document |
 | herb-lint | where the offense is | Herb's rule, such as `parser-no-errors` |
 | npm-audit | `package-lock.json` and `null` | the advisory's id, such as `GHSA-xvch-5gv4-984h`. A failed run also lists the advisories below the project's `audit-level`, a passed one lists none |
+| jscpd | where the block starts in the selected file | jscpd's kind of clone, such as `exact` |
 | `qlty` | `null` and `null` | the limit's key, such as `smells` |
 | `cassettes` | the cassette and `null` | one of [its rules](checks.md#cassettes) |
 | `escapes` | the added line; `.umarell.yml` and `null` for a Qlty limit | the tool it silences, such as `rubocop` |

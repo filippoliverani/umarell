@@ -1,0 +1,145 @@
+{
+  "duplicates": [
+    {
+      "firstFile": {
+        "end": 8,
+        "endLoc": {
+          "column": 66,
+          "line": 8,
+          "position": 698
+        },
+        "name": "app/assets/stylesheets/a.css",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "css",
+      "fragment": ".card { border: 1px solid #ddd; border-radius: 4px; padding: 16px; margin: 8px 0; background: #fff; }\n.card-header { display: flex; align-items: center; justify-content: space-between; gap: 8px; }\n.card-header h2 { font-size: 1.25rem; line-height: 1.4; margin: 0; font-weight: 600; }\n.badge { display: inline-block; padding: 2px 8px; border-radius: 999px; font-size: 0.75rem; }\n.summary { color: #555; font-size: 0.95rem; line-height: 1.6; margin: 12px 0; }\n.actions { display: flex; list-style: none; gap: 8px; padding: 0; margin: 0; }\n.btn { display: inline-block; padding: 6px 12px; border: 1px solid #ccc; border-radius: 4px; }\n.btn-danger { color: #fff; background: #c00; border-color: #a00; }",
+      "isNew": true,
+      "kind": "exact",
+      "lines": 8,
+      "secondFile": {
+        "end": 8,
+        "endLoc": {
+          "column": 66,
+          "line": 8,
+          "position": 698
+        },
+        "name": "app/assets/stylesheets/c.css",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 228
+    },
+    {
+      "firstFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 6,
+          "line": 15,
+          "position": 480
+        },
+        "name": "app/views/posts/_card.html.erb",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "format": "erb",
+      "fragment": "<h1>One</h1>\n<div class=\"card\">\n  <div class=\"card-header\">\n    <h2><%= post.title %></h2>\n    <span class=\"badge\"><%= post.status %></span>\n  </div>\n  <% if post.image? %>\n    <img src=\"<%= post.image_url %>\" alt=\"<%= post.title %>\">\n  <% end %>\n  <p class=\"summary\"><%= post.summary %></p>\n  <ul class=\"actions\">\n    <li><%= link_to \"Edit\", edit_path(post), class: \"btn\" %></li>\n    <li><%= link_to \"Delete\", post, method: :delete, class: \"btn btn-danger\" %></li>\n  </ul>\n</div>",
+      "isNew": true,
+      "kind": "exact",
+      "lines": 15,
+      "secondFile": {
+        "end": 15,
+        "endLoc": {
+          "column": 6,
+          "line": 15,
+          "position": 480
+        },
+        "name": "app/views/users/_new.html.erb",
+        "start": 1,
+        "startLoc": {
+          "column": 0,
+          "line": 1,
+          "position": 0
+        }
+      },
+      "tokens": 160
+    }
+  ],
+  "statistics": {
+    "detectionDate": "2026-12-29T16:10:55.747Z",
+    "formats": {
+      "css": {
+        "clones": 1,
+        "duplicatedLines": 8,
+        "duplicatedTokens": 228,
+        "lines": 16,
+        "newClones": 1,
+        "newDuplicatedLines": 8,
+        "percentage": 50.0,
+        "percentageTokens": 50.0,
+        "sources": 2,
+        "tokens": 456
+      },
+      "erb": {
+        "clones": 2,
+        "duplicatedLines": 30,
+        "duplicatedTokens": 313,
+        "lines": 45,
+        "newClones": 1,
+        "newDuplicatedLines": 15,
+        "percentage": 66.66666666666666,
+        "percentageTokens": 65.20833333333333,
+        "sources": 3,
+        "tokens": 480
+      },
+      "markup": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 15,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 127
+      },
+      "scss": {
+        "clones": 0,
+        "duplicatedLines": 0,
+        "duplicatedTokens": 0,
+        "lines": 9,
+        "newClones": 0,
+        "newDuplicatedLines": 0,
+        "percentage": 0.0,
+        "percentageTokens": 0.0,
+        "sources": 1,
+        "tokens": 236
+      }
+    },
+    "total": {
+      "clones": 3,
+      "duplicatedLines": 38,
+      "duplicatedTokens": 541,
+      "lines": 85,
+      "newClones": 2,
+      "newDuplicatedLines": 23,
+      "percentage": 44.70588235294118,
+      "percentageTokens": 41.64742109314857,
+      "sources": 7,
+      "tokens": 1299
+    }
+  }
+}

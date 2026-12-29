@@ -12,8 +12,10 @@ require_relative 'coverage'
 require_relative 'erb_lint_cache'
 require_relative 'escapes'
 require_relative 'herb_config'
+require_relative 'jscpd_defaults'
 require_relative 'missing_specs'
 require_relative 'mutations'
+require_relative 'new_clones'
 require_relative 'npm_advisories'
 require_relative 'npm_lockfile'
 require_relative 'outcome'
@@ -103,6 +105,15 @@ module Umarell
              analysis: SmellDelta.method(:analysis)),
     Tool.new(name: 'qlty', binary: QLTY, targets: Targets.method(:limited_project),
              analysis: QualityLimits.method(:analysis)),
+    # --exit-code=0 --threshold 100 win over a .jscpd.json that would exit 1 on any clone
+    Tool.new(name: 'jscpd', advisory: true,
+             binary: Binary.new(name: 'jscpd',
+                                install_page: 'https://jscpd.dev/start/installation',
+                                folder: Binary::NODE_MODULES),
+             options: %w[--reporters json --new-only --exit-code=0 --threshold 100],
+             config_options: JscpdDefaults.method(:options), command_options: IN_PROJECT,
+             targets: Targets.method(:clone_sources),
+             analysis: NewClones.method(:analysis), parser: Parsers.method(:jscpd)),
     Tool.new(name: 'cassettes', advisory: true, targets: Targets.method(:cassettes),
              analysis: Cassettes.method(:analysis)),
     Tool.new(name: 'escapes', advisory: true, targets: Targets.method(:suppressions),

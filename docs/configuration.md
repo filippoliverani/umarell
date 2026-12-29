@@ -87,6 +87,8 @@ A project without an `app` folder keeps reek's defaults.
 
 `smells` compares the files you select with the same files at the base. To save time it reads only those files from the base, and reads the whole base when it finds repeated code or when a selected file is a symbolic link there. It uses your current `.qlty/qlty.toml` and `.reek.yml` on both sides.
 
+Qlty reads code such as Ruby and JavaScript, for `smells` and for `qlty`, and does not read ERB, HTML, CSS or SCSS (Qlty 0.683.0): duplicated markup is what [jscpd](#jscpd) lists.
+
 On a branch that changes a `.gitignore` or deletes `.reek.yml`, the base's copy of that file is not always read, so `smells` can list an old smell as new or miss a new one. It is advisory, so the exit status does not change.
 
 ## erb_lint
@@ -165,6 +167,26 @@ On a whole project herb-lint gets the project folder and applies its own pattern
 herb-lint works from one root folder, and umarell finds it by the same rule: the nearest folder with a `.herb.yml`, going up from the template, or else the nearest one with a `.git`, `.herb`, `Gemfile`, `package.json`, `Rakefile`, `README.md`, `*.gemspec` or `config/application.rb`. That root can be a folder of the project, such as an engine with its own `README.md`, or a folder above it. The patterns and levels of `.herb.yml` apply from there. When the selected templates have more than one root, umarell runs herb-lint once for each. In a text run herb-lint names files from its root, and umarell prints a line such as `File names below start from engines/blog` above them. The other formats name files from the project.
 
 A pattern that starts with `!`, or one such as `!(a|b)`, has no effect on that choice. When Herb excludes a selected file through one of them, herb-lint checks none of the selected files and passes, so write the pattern without it.
+
+## jscpd
+
+Umarell runs the `jscpd` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. It needs jscpd 5.5.0 or newer. An older one is skipped, or fails the run with `--strict`.
+
+jscpd runs when a selected file is a `.erb`, `.rhtml`, `.html`, `.htm`, `.xhtml`, `.css` or `.scss` file, or with any selected file when the project sets `format`.
+
+Under `-m`, `--changed` or targets, jscpd scans the whole project and compares it with the base. Umarell lists the new duplicated blocks in the selected files, so a selected file that copies one you did not select is listed too. The comparison takes about a second more on a project with 900 templates and stylesheets.
+
+Umarell brings three defaults. Each one gives way to the same key in the project's `.jscpd.json`, or under `jscpd` in its `package.json` when there is no `.jscpd.json`:
+
+* `minTokens`: 100, the size of the smallest block jscpd lists. Write the key this way: jscpd also reads `min-tokens`, but umarell does not, and passes 100 over it.
+* `format`: `erb`, `markup`, `css` and `scss`. A project that sets it gets the formats it names, scripts too, and `smells` can list the same block of a script.
+* `ignore`: `**/*.svg` and `**/*.xml`, which jscpd counts as `markup`.
+
+Umarell always passes `--exit-code=0 --threshold 100`, so `exitCode` and `threshold` in the project's file have no effect here. Neither do `absolute`, `baseline`, `deadCode`, `failOnEmpty`, `failOnNewClones` and `reportName`: when the project sets one of them, umarell gives jscpd a temporary copy of the configuration without them.
+
+An edit inside a block that was already duplicated makes jscpd list what remains of the block as new. jscpd compares files of the same format only, so it does not find a `.scss` copy of a `.css` file.
+
+jscpd skips a file from `jscpd:ignore-start` to `jscpd:ignore-end`, or to the end of the file when there is no end. [`escapes`](checks.md#escapes) lists a `jscpd:ignore-start` the change adds.
 
 ## npm-audit
 

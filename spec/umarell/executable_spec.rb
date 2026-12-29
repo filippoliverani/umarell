@@ -165,7 +165,7 @@ describe 'umarell executable' do
 
       expect(status.exitstatus).to eq(1)
       expect(output).to match(/rubocop: failed in \d+\.\ds\nnoise\n/)
-        .and match(/1 failed, 4 passed, 14 skipped in \d+\.\ds\n\z/)
+        .and match(/1 failed, 4 passed, 15 skipped in \d+\.\ds\n\z/)
     end
 
     it 'lists the tools and the subcommands in its help' do
@@ -231,6 +231,21 @@ describe 'umarell executable' do
       expect(target).to match(%r{analyzed .*\./coverage$})
     end
 
+    it 'reads a jscpd configuration and report that are not ASCII in the C locale' do
+      stub_tools('exit 0', 'jscpd' => <<~SH)
+        [ "$1" = --version ] && echo 'jscpd 5.5.0' && exit
+        while [ "$1" != --output ]; do shift; done
+        /bin/cat report.json > "$2/jscpd-report.json"
+      SH
+      File.symlink(`which git`.chomp, File.join(bin, 'git'))
+      copy_a_template_whose_name_is_not_ascii
+
+      output, = Open3.capture2e(environment.merge('LC_ALL' => 'C'), RbConfig.ruby, executable, '-m',
+                                '--only', 'jscpd')
+
+      expect(output.force_encoding(Encoding::UTF_8)).to include("è.erb:1: (exact) 15 lines repeated in a.erb:1\n")
+    end
+
     # A repository whose working tree changes one file and holds a SimpleCov report
     def commit_a_change_with_coverage
       init_repository
@@ -238,6 +253,17 @@ describe 'umarell executable' do
       commit_all
       write_files('a.rb' => 'changed')
       FileUtils.touch('coverage/coverage.json')
+    end
+
+    # A repository with a new template, a jscpd configuration and the report the stub hands over
+    def copy_a_template_whose_name_is_not_ascii
+      init_repository
+      clone = { firstFile: { name: 'a.erb', start: 1 }, secondFile: { name: 'è.erb', start: 1 },
+                kind: 'exact', lines: 15 }
+      write_files('a.erb' => 'card', '.jscpd.json' => '{"ignore": ["città/**"]}',
+                  'report.json' => JSON.generate(duplicates: [clone]))
+      commit_all
+      write_files('è.erb' => 'card')
     end
 
     # Makes the current directory a Rails application with a shell script standing in for each tool

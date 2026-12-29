@@ -43,6 +43,19 @@ describe Umarell::Parsers do
     )
   end
 
+  it "reads jscpd's report, recorded with 5.5.0" do
+    sides = [
+      ['app/assets/stylesheets/a.css', '8 lines repeated in app/assets/stylesheets/c.css:1'],
+      ['app/assets/stylesheets/c.css', '8 lines repeated in app/assets/stylesheets/a.css:1'],
+      ['app/views/posts/_card.html.erb', '15 lines repeated in app/views/users/_new.html.erb:1'],
+      ['app/views/users/_new.html.erb', '15 lines repeated in app/views/posts/_card.html.erb:1']
+    ]
+
+    expect(described_class.jscpd(fixture('jscpd.json'))).to eq(
+      sides.map { |file, message| Umarell::Offense.new(tool: 'jscpd', file:, line: 1, rule: 'exact', message:) }
+    )
+  end
+
   it "reads npm audit's advisories" do
     offenses = described_class.npm_audit(fixture('npm_audit.json'))
 

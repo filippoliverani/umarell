@@ -5,6 +5,7 @@ require_relative 'changes'
 require_relative 'config'
 require_relative 'erb_lint_glob'
 require_relative 'herb_config'
+require_relative 'jscpd_defaults'
 require_relative 'project_files'
 require_relative 'spec_map'
 
@@ -102,6 +103,8 @@ module Umarell
       target = selected(request)
       request.limits_deleted? ? Target.of([*target.paths, Config::FILE]) : target
     end
+
+    def clone_sources(request) = Target.of(JscpdDefaults.paths(request, selected(request).checked.paths))
 
     def smell_sources(request)
       configured = File.file?(File.join(request.project, '.qlty/qlty.toml'))

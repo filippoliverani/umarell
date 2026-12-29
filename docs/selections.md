@@ -21,6 +21,8 @@ With `-m`, `--changed`, a file or several targets, the tools get only the files 
 * brakeman scans the whole application and lists, one per line, the warnings in the selected files and those the change causes in other files. [The rules](#what-brakeman-lists-for-a-selection) are below.
 * qlty checks the whole project against its limits, because a change has to leave the project within them.
 
+jscpd runs when a selected file is a template or a stylesheet. It then scans the whole project, to find the other copy of a block, and lists only the new duplicated blocks in the selected files. [Configuration](configuration.md#jscpd) has the details.
+
 When the change only deletes files, `-m` and `--changed` still run: brakeman and qlty check what the deletion leaves, and the tools that work on files are skipped. `escapes` still runs when the deleted files include `.umarell.yml`.
 
 ### What brakeman lists for a selection
@@ -40,7 +42,7 @@ A file brakeman cannot parse fails the run, selected or not. `umarell --only bra
 * shellcheck, hadolint and biome check only the files git tracks.
 * herb-lint gets the project folder and finds the templates itself. It is skipped when git tracks no template it would lint.
 * `cassettes` checks every cassette git does not ignore, tracked or not.
-* `smells` and `escapes` are skipped, because they compare the files you select with the base. `specs` is skipped too: it lists only selected files.
+* `smells`, `escapes` and jscpd are skipped, because they compare the files you select with the base. `specs` is skipped too: it lists only selected files.
 
 ## Without a network connection
 

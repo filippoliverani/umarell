@@ -185,11 +185,12 @@ describe Umarell::CLI do
       npm-audit      skipped  no package-lock.json
       smells         skipped  no .qlty/qlty.toml
       qlty           skipped  no limit set in .umarell.yml
+      jscpd          skipped  no supported files
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
       npm-lockfile   skipped  no package-lock.json
       specs          skipped  no supported files
-      ==> 1 failed, 2 passed, 16 skipped in 0.0s
+      ==> 1 failed, 2 passed, 17 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -826,6 +827,7 @@ describe Umarell::CLI do
           { 'name' => 'npm-audit', 'status' => 'skipped' },
           { 'name' => 'smells', 'status' => 'skipped' },
           { 'name' => 'qlty', 'status' => 'skipped' },
+          { 'name' => 'jscpd', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
           { 'name' => 'escapes', 'status' => 'skipped' },
           { 'name' => 'npm-lockfile', 'status' => 'skipped' },
@@ -897,7 +899,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 14 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 15 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -939,7 +941,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 14 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 15 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -1659,6 +1661,233 @@ describe Umarell::CLI do
       write_files('.qlty/qlty.toml' => '', 'b.rb' => 'committed')
       commit_all
       write_files('b.rb' => 'edited')
+    end
+  end
+
+  context 'with the duplicated blocks a change adds' do
+    let(:request) do
+      Umarell::Request.for('./', only: ['jscpd'], files: ['app/views/users/_new.html.erb'], selection: :changed)
+    end
+    let(:jscpd) { jscpd_of('jscpd 5.5.0') }
+    let(:results) { { 'jscpd' => jscpd } }
+    let(:configurations) { [] }
+
+    it 'lists the duplicated blocks of the selected files as advisory' do
+      copy_a_committed_template
+      output = nil
+      status = nil
+
+      expect { status = run_cli(request, results) }.to output(satisfy { |text| output = text }).to_stdout
+      expect(output).to include(
+        "\napp/views/users/_new.html.erb:1: (exact) 15 lines repeated in app/views/posts/_card.html.erb:1\n" \
+        "Duplicated blocks added since main: 1, advisory\n"
+      ).and match(/^jscpd  advisory  0\.0s$/)
+      expect(output).not_to include('c.css')
+      expect(status).to eq(0)
+    end
+
+    it 'puts them in the JSON document' do
+      copy_a_committed_template
+
+      expect(document { run_cli(request.with(format: :json), results) }).to include(
+        'tools' => [{ 'name' => 'jscpd', 'status' => 'advisory', 'seconds' => 0.0 }],
+        'offenses' => [{ 'tool' => 'jscpd', 'file' => 'app/views/users/_new.html.erb', 'line' => 1, 'rule' => 'exact',
+                         'message' => '15 lines repeated in app/views/posts/_card.html.erb:1' }]
+      )
+    end
+
+    it 'compares with the base in a folder outside the project' do
+      base = copy_a_committed_template
+
+      arguments = jscpd_arguments
+
+      expect(arguments.each_cons(2)).to include(['--baseline-from-ref', base], ['--output', include('umarell-jscpd')])
+      expect(arguments.last).to eq('.')
+      expect(git_status).to eq(['?? app/views/users/_new.html.erb'])
+    end
+
+    it 'skips jscpd on a whole-project run' do
+      expect { run_cli(request.with(files: [], selection: :project)) }
+        .to output(/^jscpd +skipped  runs only on selected files$/).to_stdout
+      expect(Umarell::Command).not_to have_received(:new)
+    end
+
+    it 'fails jscpd when it exits with an error' do
+      copy_a_committed_template
+      broken = jscpd_of('jscpd 5.5.0') { success.with(status: 1, stderr: "Error: boom\n") }
+      status = nil
+
+      expect { status = run_cli(request, 'jscpd' => broken) }
+        .to output(/^Error: boom\n.*^jscpd +failed/m).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it "runs the jscpd of the project's node_modules" do
+      copy_a_committed_template
+      install_locally('jscpd')
+      program = File.join(Dir.pwd, 'node_modules/.bin/jscpd')
+
+      run_cli(request, program => jscpd)
+
+      expect(Umarell::Command).to have_received(:new).with(program, include('--baseline-from-ref'), chdir: './')
+    end
+
+    it 'brings its defaults to a project without a jscpd configuration' do
+      copy_a_committed_template
+
+      expect(jscpd_arguments.each_cons(2)).to include(
+        %w[--min-tokens 100], %w[--format erb,markup,css,scss], ['--ignore', '**/*.svg,**/*.xml']
+      )
+    end
+
+    it 'leaves to .jscpd.json what it sets' do
+      copy_a_committed_template
+      write_files('.jscpd.json' => '{"minTokens": 30, "format": ["haml"]}')
+
+      arguments = jscpd_arguments
+
+      expect(arguments).to include('--ignore')
+      expect(arguments).not_to include('--min-tokens')
+      expect(arguments).not_to include('--format')
+    end
+
+    it 'reads the jscpd key of package.json' do
+      copy_a_committed_template
+      write_files('package.json' => '{"jscpd": {"ignore": ["**/x/**"]}}')
+
+      arguments = jscpd_arguments
+
+      expect(arguments).to include('--min-tokens')
+      expect(arguments).not_to include('--ignore')
+    end
+
+    it 'hands jscpd a copy of .jscpd.json without the keys that break the row' do
+      copy_a_committed_template
+      write_files('.jscpd.json' => <<~JSON)
+        {"reportName": "clones", "baseline": "b.json", "failOnNewClones": 0, "failOnEmpty": true, "absolute": true,
+         "deadCode": true, "minTokens": 30, "ignore": ["città/**"]}
+      JSON
+
+      expect(configuration_handed_over).to eq('minTokens' => 30, 'ignore' => ['città/**'])
+    end
+
+    it 'hands jscpd a copy of the jscpd key of package.json, whichever way it spells the keys' do
+      copy_a_committed_template
+      write_files('package.json' => <<~JSON)
+        {"jscpd": {"report-name": "clones", "fail-on-new-clones": 0, "fail-on-empty": true, "dead-code": true,
+                   "ignore": ["**/x/**"]}}
+      JSON
+
+      expect(configuration_handed_over).to eq('ignore' => ['**/x/**'])
+    end
+
+    it 'leaves jscpd to read a configuration it can work with' do
+      copy_a_committed_template
+      write_files('.jscpd.json' => '{"minTokens": 30}')
+
+      expect(jscpd_arguments).not_to include('--config')
+    end
+
+    it 'runs jscpd on .rhtml and .xhtml files' do
+      copy_a_committed_template
+      write_files('a.rhtml' => 'card', 'a.xhtml' => 'card')
+
+      %w[a.rhtml a.xhtml].each do |file|
+        expect { run_cli(request.with(files: [file]), results) }.to output(/^jscpd +passed/).to_stdout
+      end
+    end
+
+    it 'skips jscpd when no selected file is markup or a stylesheet' do
+      write_files('a.rb' => '')
+
+      [true, false].each do |strict|
+        expect { run_cli(request.with(files: ['a.rb'], strict:)) }
+          .to output(/^jscpd +skipped  no supported files$/).to_stdout
+      end
+    end
+
+    it 'checks every selected file when .jscpd.json names the formats' do
+      copy_a_committed_template
+      write_files('a.rb' => '', '.jscpd.json' => '{"format": ["ruby"]}')
+
+      run_cli(request.with(files: ['a.rb']), results)
+
+      expect(Umarell::Command).to have_received(:new).with('jscpd', include('--baseline-from-ref'), chdir: './')
+    end
+
+    it 'skips a jscpd that cannot compare with the base' do
+      copy_a_committed_template
+      status = nil
+
+      expect { status = run_cli(request, 'jscpd' => jscpd_of('4.3.1')) }.to output(
+        %r{^jscpd +skipped  jscpd 5\.5\.0 or newer is not installed: https://jscpd\.dev/start/installation$}
+      ).to_stdout
+      expect(status).to eq(0)
+      expect(Umarell::Command).not_to have_received(:new).with('jscpd', include('--baseline-from-ref'), any_args)
+    end
+
+    it 'fails an old jscpd when strict' do
+      copy_a_committed_template
+      status = nil
+
+      expect { status = run_cli(request.with(strict: true), 'jscpd' => jscpd_of('4.3.1')) }
+        .to output(/^jscpd +failed/).to_stdout
+      expect(status).to eq(1)
+    end
+
+    it 'runs a jscpd newer than the one it needs' do
+      copy_a_committed_template
+
+      expect { run_cli(request, 'jscpd' => jscpd_of('jscpd 5.10.0')) }.to output(/^jscpd +advisory/).to_stdout
+    end
+
+    # A jscpd that prints this version, and scans as the block says or writes the recorded report
+    def jscpd_of(version, &scan)
+      scan ||= method(:write_report)
+      lambda do |arguments, _options|
+        arguments == ['--version'] ? success.with(stdout: "#{version}\n") : scan.call(arguments)
+      end
+    end
+
+    def write_report(arguments)
+      File.write(File.join(arguments[arguments.index('--output') + 1], 'jscpd-report.json'), fixture('jscpd.json'))
+      success
+    end
+
+    # What the scan of the selected files is called with
+    def jscpd_arguments
+      arguments = nil
+      run_cli(request, results)
+      expect(Umarell::Command).to have_received(:new)
+        .with('jscpd', satisfy { |list| arguments = list if list.include?('--output') }, chdir: './')
+      arguments
+    end
+
+    # The configuration file jscpd is given
+    def configuration_handed_over
+      run_cli(request, 'jscpd' => jscpd_of('jscpd 5.5.0') { |arguments| keep_configuration(arguments) })
+      JSON.parse(configurations.first)
+    end
+
+    # Read while jscpd runs: the folder that holds the file goes away afterwards
+    def keep_configuration(arguments)
+      configurations << File.read(arguments[arguments.index('--config') + 1])
+      write_report(arguments)
+    end
+
+    # Leaves an untracked copy on a branch that is one commit ahead of main; returns the commit it forked from
+    def copy_a_committed_template
+      base = commit_two_templates
+      git('checkout', '--quiet', '-b', 'copy')
+      commit_all
+      write_files('app/views/users/_new.html.erb' => 'card')
+      base
+    end
+
+    def commit_two_templates
+      init_repository
+      write_files('app/views/posts/_card.html.erb' => 'card', 'app/views/users/_card.html.erb' => 'card')
+      commit_all
     end
   end
 

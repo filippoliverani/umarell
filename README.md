@@ -3,7 +3,7 @@
 [![CI](https://github.com/filippoliverani/umarell/actions/workflows/ci.yml/badge.svg)](https://github.com/filippoliverani/umarell/actions/workflows/ci.yml)
 [![Gem Version](https://img.shields.io/gem/v/umarell)](https://rubygems.org/gems/umarell)
 
-Umarell is an all-in-one quality gate for the Ruby or Rails code a coding agent, or you, changed. One command runs up to nineteen checks, and its exit status says whether one of them failed.
+Umarell is an all-in-one quality gate for the Ruby or Rails code a coding agent, or you, changed. One command runs up to twenty checks, and its exit status says whether one of them failed.
 
 It gives you (*unwanted?*) advice on your code just like an [old Italian man watching a construction site](https://en.wikipedia.org/wiki/Umarell).
 
@@ -25,7 +25,7 @@ A coding agent hands a change back and says it is done. `umarell -m` checks the 
 
 The gate has a limit: `umarell` never runs your specs, so exit status 0 says that no check failed, and the code can still be wrong. Run the specs too.
 
-[Five analyzers](#tools-included) come with the gem, and [four checks](#umarells-own-checks) are umarell's own. The [other ten](#external-tools), such as trufflehog for secrets, run when you have installed their binaries. Each tool keeps its own configuration.
+[Five analyzers](#tools-included) come with the gem, and [four checks](#umarells-own-checks) are umarell's own. The [other eleven](#external-tools), such as trufflehog for secrets, run when you have installed their binaries. Each tool keeps its own configuration.
 
 ## Installation
 
@@ -56,7 +56,7 @@ If the project used an earlier version, read [Upgrading](#upgrading) first: a ru
 
 ```
 $ umarell -m
-==> Running 19 tools
+==> Running 20 tools
 
 ==> rubocop: failed in 1.5s
 Inspecting 1 file
@@ -89,11 +89,12 @@ herb-lint      skipped  no supported files
 npm-audit      skipped  no package-lock.json
 smells         skipped  no .qlty/qlty.toml
 qlty           skipped  no limit set in .umarell.yml
+jscpd          skipped  no supported files
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
 npm-lockfile   skipped  no package-lock.json
 specs          passed   0.0s
-==> 2 failed, 4 passed, 13 skipped in 1.6s
+==> 2 failed, 4 passed, 14 skipped in 1.6s
 ```
 
 A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed appears only in the summary, as a skipped one does. The summary has one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run.
@@ -101,14 +102,15 @@ A tool that failed, and an advisory tool with findings, gets a line that starts 
 ## Requirements
 
 * MRI 3.3+
-* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, herb-lint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads
+* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, herb-lint, jscpd, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads
 * bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one.
 * for the [external tools](#external-tools), their binaries
 * biome 2.3.0 or newer, and 2.4.0 or newer to check SCSS files
+* jscpd 5.5.0 or newer
 * `npm`, for `npm-audit`
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
 
-Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page. Umarell looks for biome and herb-lint in the project's `node_modules/.bin` first, then on the `PATH`.
+Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page. Umarell looks for biome, herb-lint and jscpd in the project's `node_modules/.bin` first, then on the `PATH`.
 
 ## Use with coding agents
 
@@ -148,7 +150,7 @@ With GitHub Actions, add these steps after the checkout:
 
 bundler-audit reads the `Gemfile.lock`, whether you commit it or setup-ruby generates it.
 
-This run checks the whole project. It skips `escapes`, `specs` and `smells`, which look only at a change. To check what a pull request changed, fetch the history and name its base:
+This run checks the whole project. It skips `escapes`, `specs`, `smells` and jscpd, which look only at a change. To check what a pull request changed, fetch the history and name its base:
 
 ```yaml
 - uses: actions/checkout@v7
@@ -258,7 +260,7 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 * `-m` picks untracked files and files with staged or unstaged changes, so it works before and after `git add`, and in a pre-commit hook.
 * `--changed` adds the files your branch committed since it left the base. The base is `origin/HEAD`, else `origin/main`, else `main`. On a stacked branch, name the branch below yours with `--base`.
 
-`-m` and `--changed` do not go together. With either, brakeman and qlty still read the whole project, because a change can cause a problem in a file it does not touch.
+`-m` and `--changed` do not go together. With either, brakeman and qlty still read the whole project, because a change can cause a problem in a file it does not touch. jscpd reads it too, to find the other copy of a block.
 
 bundler-audit downloads its advisory database and npm-audit asks the npm registry, so without a network connection a run that includes them fails.
 
@@ -287,8 +289,8 @@ Options:
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
     shellcheck, hadolint, actionlint, zizmor, biome, herb-lint
-    npm-audit, smells, qlty, cassettes, escapes, npm-lockfile
-    specs
+    npm-audit, smells, qlty, jscpd, cassettes, escapes
+    npm-lockfile, specs
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -301,7 +303,7 @@ Commands, each with its own --help:
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 * `130`: you stopped the run with ctrl-c.
 
-A skipped tool does not fail the run, and neither does an advisory one: `smells` and `specs` print what they found and leave the exit status alone, and so do `cassettes` and `escapes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped. A tool with nothing to check is still skipped.
+A skipped tool does not fail the run, and neither does an advisory one: `smells`, `specs` and jscpd print what they found and leave the exit status alone, and so do `cassettes` and `escapes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped. A tool with nothing to check is still skipped.
 
 The subcommands have [their own statuses](docs/specs.md).
 
@@ -335,6 +337,7 @@ You install these yourself, and umarell runs each one whose binary it finds.
 | [npm-audit](https://docs.npmjs.com/cli/commands/npm-audit), run as `npm audit` | known vulnerabilities in the npm packages of `package-lock.json`, development ones left out | `.npmrc` | [npm](https://docs.npmjs.com/downloading-and-installing-node-js-and-npm/) |
 | [smells](https://github.com/qltysh/qlty), run with `qlty` and `reek`, advisory | smells the selected files have now and lacked at the base | `.qlty/qlty.toml` and `.reek.yml` | [qlty](https://github.com/qltysh/qlty#installation) |
 | [qlty](https://github.com/qltysh/qlty) | smells, debt and complexity above the project's limits | `.qlty/qlty.toml`, and the limits in [`.umarell.yml`](docs/configuration.md#umarellyml) | [qlty](https://github.com/qltysh/qlty#installation) |
+| [jscpd](https://jscpd.dev), advisory | duplicated ERB, HTML, CSS and SCSS blocks the selected files have now and the base lacks | `.jscpd.json`, or the `jscpd` key of `package.json` | [jscpd](https://jscpd.dev/start/installation) |
 
 To confirm that a secret is live, trufflehog sends it to the service it belongs to. Umarell reports the secrets the service confirmed and those trufflehog could not check because of an error. It does not report the others. For each secret it prints the detector, the file and the line, never the secret, so a CI log does not hold it.
 
@@ -368,7 +371,7 @@ An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether 
 
 The [changelog](CHANGELOG.md) lists the breaking changes of every version. A new major version can fail a run that passed, because it adds checks or makes one stricter.
 
-Version 5.0.0 adds four tools that can fail the run. Biome, herb-lint and npm-audit run when you have installed them, and `npm-lockfile` needs nothing installed. To leave a tool out, name it:
+Version 5.0.0 adds four tools that can fail the run. Biome, herb-lint and npm-audit run when you have installed them, and `npm-lockfile` needs nothing installed. It also adds two advisory ones, `specs` and jscpd. With `--strict`, a missing jscpd fails the run when a selected file is a template or a stylesheet. To leave a tool out, name it:
 
 ```sh
 umarell --except biome,npm-audit

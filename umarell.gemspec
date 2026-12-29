@@ -10,8 +10,8 @@ Gem::Specification.new do |s|
   s.authors = ['Filippo Liverani']
   s.description = 'An all-in-one quality gate for the Ruby or Rails code a coding agent, or you, changed. One ' \
                   'command runs bundler-audit, brakeman, rubocop, erb_lint and reek, and, when they are ' \
-                  'installed, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm audit ' \
-                  'and qlty. It lists the suppressions the change adds, changed lines no spec ran and changes ' \
+                  'installed, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm audit, ' \
+                  'jscpd and qlty. It lists the suppressions the change adds, changed lines no spec ran and changes ' \
                   'no spec notices. Each tool keeps its own configuration, and the exit status is non-zero when ' \
                   'one of them fails.'
 
@@ -29,7 +29,7 @@ Gem::Specification.new do |s|
     'rubygems_mfa_required' => 'true',
     'source_code_uri' => 'https://github.com/filippoliverani/umarell'
   }
-  s.summary = 'All-in-one quality gate for the Ruby code a coding agent, or you, changed: up to nineteen checks, ' \
+  s.summary = 'All-in-one quality gate for the Ruby code a coding agent, or you, changed: up to twenty checks, ' \
               'plus coverage and mutation checks'
 
   s.add_dependency('brakeman', '>= 5.0')

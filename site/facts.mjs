@@ -26,8 +26,8 @@ Options:
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
     shellcheck, hadolint, actionlint, zizmor, biome, herb-lint
-    npm-audit, smells, qlty, cassettes, escapes, npm-lockfile
-    specs
+    npm-audit, smells, qlty, jscpd, cassettes, escapes
+    npm-lockfile, specs
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -36,9 +36,10 @@ Commands, each with its own --help:
 // Each item is README fragments the page joins with ": ".
 export const requirements = [
   ["MRI 3.3+"],
-  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, herb-lint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads"],
+  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, herb-lint, jscpd, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads"],
   ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
   ["biome 2.3.0 or newer, and 2.4.0 or newer to check SCSS files"],
+  ["jscpd 5.5.0 or newer"],
   ["`npm`, for `npm-audit`"],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
   ["bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one."],
@@ -61,6 +62,7 @@ export const tools = {
   "npm-audit": "[npm-audit](https://docs.npmjs.com/cli/commands/npm-audit)",
   smells: "[smells](https://github.com/qltysh/qlty)",
   qlty: "[qlty](https://github.com/qltysh/qlty)",
+  jscpd: "[jscpd](https://jscpd.dev)",
   cassettes: "`cassettes`",
   escapes: "`escapes`",
   "npm-lockfile": "`npm-lockfile`",
@@ -70,7 +72,7 @@ export const tools = {
 export const wikipedia = "https://en.wikipedia.org/wiki/Umarell";
 
 export const sample = `$ umarell -m
-==> Running 19 tools
+==> Running 20 tools
 
 ==> rubocop: failed in 1.5s
 Inspecting 1 file
@@ -103,11 +105,12 @@ herb-lint      skipped  no supported files
 npm-audit      skipped  no package-lock.json
 smells         skipped  no .qlty/qlty.toml
 qlty           skipped  no limit set in .umarell.yml
+jscpd          skipped  no supported files
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
 npm-lockfile   skipped  no package-lock.json
 specs          passed   0.0s
-==> 2 failed, 4 passed, 13 skipped in 1.6s`;
+==> 2 failed, 4 passed, 14 skipped in 1.6s`;
 
 export const ci = `- uses: ruby/setup-ruby@v1
   with:
