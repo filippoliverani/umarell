@@ -90,18 +90,26 @@ const checks = [
     <script type="application/ld+json" set:html={JSON.stringify(structuredData)} />
   </head>
   <body>
+    <header>
+      <div class="wrap masthead">
+        <p class="wordmark"><img src={icon.src} width="28" height="28" alt="" />Umarell</p>
+        <nav class="links" aria-label="Project">
+          <a href={github}>GitHub</a>
+          <a href={rubygems}>RubyGems</a>
+        </nav>
+      </div>
+    </header>
     <main>
       <div class="hero">
-        <div class="wrap">
+        <div class="wrap hero-split">
           <div class="hero-text">
             <h1>The all-in-one quality gate for Ruby your coding agent writes</h1>
             <p>An umarell is the retired man at the edge of a building site, hands behind his back, telling the workers what they got wrong. This one watches your coding agent.</p>
             <p><code>umarell -m</code> runs up to nineteen checks on the change and exits 1 when one of them fails. It lists the suppressions the agent added, such as <code>rubocop:disable</code>. Run your specs with SimpleCov, and <code>umarell coverage</code> fails when no spec ran a line the agent changed.</p>
             <Install label="Install the gem:" command={install} />
             <p>Then run <code>umarell</code> in your project's folder.</p>
-            <p><a href={github}>Source on GitHub</a></p>
           </div>
-          <Picture src={picture} formats={["avif", "webp"]} widths={[640, 960, 1280, 1600]} sizes="(min-width: 1168px) 1120px, calc(100vw - 48px)" alt={pictureAlt} loading="eager" fetchpriority="high" />
+          <Picture src={picture} formats={["avif", "webp"]} widths={[640, 960, 1280, 1600]} sizes="(min-width: 1168px) 580px, (min-width: 1100px) calc(100vw - 588px), calc(100vw - 48px)" alt={pictureAlt} loading="eager" fetchpriority="high" />
         </div>
       </div>
 
@@ -152,21 +160,21 @@ const checks = [
               <h3>In the agent's instructions</h3>
               <p>Tell it to run this before it says it is done, and to fix what the document lists. Each offense has its file, line, rule and message. <a href={`${github}#use-with-coding-agents`}>The README</a> has the paragraph to paste into <code>AGENTS.md</code>.</p>
             </div>
-            <pre tabindex="0"><code>{agentRun}</code></pre>
+            <pre class="sample" tabindex="0"><code>{agentRun}</code></pre>
           </div>
           <div class="split">
             <div class="prose">
               <h3>After every edit</h3>
               <p>An agent can skip an instruction, so the docs have a <a href={`${docs}/json-output.md#claude-code-hook`}>Claude Code hook</a> that runs umarell each time and shows Claude the output when a check fails. With this in <code>.umarell.yml</code>, a new suppression fails too.</p>
             </div>
-            <pre tabindex="0"><code>{failOnEscapes}</code></pre>
+            <pre class="sample" tabindex="0"><code>{failOnEscapes}</code></pre>
           </div>
           <div class="split">
             <div class="prose">
               <h3>On the pull request</h3>
               <p>Umarell exits 1 when a check fails, so the CI job fails. With GitHub Actions, add these steps after the checkout to check the whole project. <a href={`${github}#ci`}>The CI section of the README</a> has the steps that check only what the pull request changed, suppressions included.</p>
             </div>
-            <pre tabindex="0"><code>{ci}</code></pre>
+            <pre class="sample" tabindex="0"><code>{ci}</code></pre>
           </div>
         </div>
       </section>
@@ -202,11 +210,11 @@ const checks = [
           <h2>On your machine</h2>
           <div class="split">
             <p>In a Gemfile:</p>
-            <pre tabindex="0"><code>{gemfile}</code></pre>
+            <pre class="sample" tabindex="0"><code>{gemfile}</code></pre>
           </div>
           <div class="split">
             <p>Then, from the project's root directory:</p>
-            <pre><code>{bundleExec}</code></pre>
+            <pre class="sample" tabindex="0"><code>{bundleExec}</code></pre>
           </div>
           <div class="split">
             <div class="prose">
@@ -214,7 +222,7 @@ const checks = [
               <p><code>-a</code> lets rubocop, erb_lint, biome and herb-lint fix what they can. Without <code>-a</code>, umarell changes no file.</p>
               <p><code>--format json</code> prints one JSON document that a coding agent or a script can read. <a href={`${docs}/json-output.md`}>JSON output</a> describes it.</p>
             </div>
-            <pre tabindex="0"><code>{help}</code></pre>
+            <pre class="sample" tabindex="0"><code>{help}</code></pre>
           </div>
           <div class="prose">
             <h3>What fails a run</h3>
