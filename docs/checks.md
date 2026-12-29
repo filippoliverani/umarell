@@ -1,8 +1,8 @@
 # Umarell's own checks
 
-`cassettes` and `escapes` are part of umarell and need nothing installed. Both are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
+`cassettes`, `escapes` and `npm-lockfile` are part of umarell and need nothing installed. `npm-lockfile` fails the run on a finding. The other two are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
 
-Both need a git repository, except `cassettes` when you name the files to check.
+`escapes` needs a git repository, and so does `cassettes` unless you name the files to check.
 
 ## cassettes
 
@@ -60,3 +60,34 @@ It reports three kinds of suppression:
 * A [Qlty limit](configuration.md#umarellyml) raised or removed in `.umarell.yml`. When `-m` or `--changed` selects a deleted `.umarell.yml`, its limits count as removed.
 
 A line that moved or was edited counts as added.
+
+## npm-lockfile
+
+Checks where the packages of `package-lock.json` come from. It runs on a whole project, and under `-m`, `--changed` or targets when the lockfile is among the selected files:
+
+```
+$ umarell --only npm-lockfile
+==> Running npm-lockfile
+
+==> npm-lockfile: failed in 0.0s
+package-lock.json:8: (foreign-host) node_modules/chart.js comes from https://cdn.example.com/chart.js-4.5.0.tgz: not the npm registry, nor a registry of the project's .npmrc
+package-lock.json:13: (insecure-url) node_modules/left-pad does not come over a secure connection: http://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz
+package-lock.json:13: (no-integrity) node_modules/left-pad has no integrity hash
+Lockfile offenses: 3
+
+npm-lockfile  failed  0.0s
+```
+
+| Rule | Reports |
+| --- | --- |
+| `foreign-host` | a package from a host that is neither the npm registry nor a registry of the project's `.npmrc` |
+| `insecure-url` | a package whose URL is not HTTPS, or a git package over `git://` or `git+http://` |
+| `no-integrity` | a package without an integrity hash |
+| `unsupported` | a lockfile with `lockfileVersion` 1. Write it again with npm 7 or later |
+| `unreadable` | a file umarell cannot read as a lockfile |
+
+It leaves out the project itself, its workspaces, local packages (`file:` and links) and the packages bundled inside another one, which npm does not download. It checks the ones in the project's own `bundleDependencies`. A git package passes when it comes over a secure connection such as `git+ssh://` or `git+https://`, from any host and without a hash.
+
+The accepted hosts are `registry.npmjs.org` and those of the `registry=` and `@scope:registry=` lines in the project's `.npmrc`. Umarell compares the host alone, without the port and the path, and accepts the registry of a scope for every package. It replaces `${NAME}` with the environment variable and leaves out a comment after the value, as npm does. A line whose variable is not set adds no host.
+
+Umarell does not read `~/.npmrc`, so name a private registry in the project's file. A package over plain HTTP fails even when `.npmrc` sets its registry.

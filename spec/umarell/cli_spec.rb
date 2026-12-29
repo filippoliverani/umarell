@@ -185,7 +185,8 @@ describe Umarell::CLI do
       qlty           skipped  no limit set in .umarell.yml
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
-      ==> 1 failed, 2 passed, 14 skipped in 0.0s
+      npm-lockfile   skipped  no package-lock.json
+      ==> 1 failed, 2 passed, 15 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -723,7 +724,8 @@ describe Umarell::CLI do
           { 'name' => 'smells', 'status' => 'skipped' },
           { 'name' => 'qlty', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
-          { 'name' => 'escapes', 'status' => 'skipped' }
+          { 'name' => 'escapes', 'status' => 'skipped' },
+          { 'name' => 'npm-lockfile', 'status' => 'skipped' }
         ]
       )
       expect(run_cli(request, results)).to eq(1)
@@ -791,7 +793,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 12 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 13 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -833,7 +835,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 12 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 13 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -1674,6 +1676,146 @@ describe Umarell::CLI do
       interaction = { 'request' => { 'method' => 'get', 'uri' => uri, 'headers' => sent },
                       'response' => { 'status' => { 'code' => code }, 'headers' => received } }
       write_files(path => { 'http_interactions' => [interaction] }.to_yaml)
+    end
+  end
+
+  context 'with a package-lock.json' do
+    let(:request) { Umarell::Request.new(only: ['npm-lockfile'], format: :json) }
+    let(:public_package) do
+      { 'version' => '1.3.0', 'resolved' => 'https://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz',
+        'integrity' => 'sha512-a' }
+    end
+    let(:private_package) { public_package.merge('resolved' => 'https://npm.acme.test/left-pad/-/left-pad-1.3.0.tgz') }
+
+    it 'passes a lockfile whose packages come from the npm registry with an integrity' do
+      write_lockfile(
+        'node_modules/left-pad' => public_package, 'packages/ws' => { 'version' => '1.0.0' },
+        'node_modules/ws' => { 'resolved' => 'packages/ws', 'link' => true },
+        'node_modules/npm/node_modules/abbrev' => { 'version' => '3.0.1', 'inBundle' => true },
+        'node_modules/local' => { 'version' => '1.0.0', 'resolved' => 'file:local.tgz' },
+        'node_modules/forked' => { 'resolved' => 'git+ssh://git@github.com/acme/forked.git#0a1b2c' }
+      )
+
+      expect(status_and_offenses).to eq([0, []])
+    end
+
+    it 'fails on a package from another host' do
+      write_lockfile('node_modules/left-pad' => public_package,
+                     'node_modules/evil' => public_package.merge('resolved' => 'https://evil.test/evil-1.0.0.tgz'))
+
+      expect(status_and_offenses).to match(
+        [1, [{ 'tool' => 'npm-lockfile', 'file' => 'package-lock.json', 'line' => 13, 'rule' => 'foreign-host',
+               'message' => include('node_modules/evil', 'https://evil.test/evil-1.0.0.tgz') }]]
+      )
+    end
+
+    it 'fails on a bundled package that npm downloads from another host' do
+      write_lockfile('node_modules/evil' =>
+        public_package.merge('resolved' => 'https://evil.test/evil-1.0.0.tgz', 'inBundle' => true))
+
+      expect(status_and_rules).to eq([1, ['foreign-host']])
+    end
+
+    it 'fails on a package fetched over HTTP' do
+      write_lockfile('node_modules/left-pad' =>
+        public_package.merge('resolved' => 'http://registry.npmjs.org/left-pad/-/left-pad-1.3.0.tgz'))
+
+      expect(status_and_rules).to eq([1, ['insecure-url']])
+    end
+
+    it 'fails on a package without an integrity' do
+      write_lockfile('node_modules/left-pad' => public_package.except('integrity'))
+
+      expect(status_and_rules).to eq([1, ['no-integrity']])
+    end
+
+    it 'fails on a lockfile it cannot read' do
+      write_files('package-lock.json' => 'not json')
+
+      expect(status_and_rules).to eq([1, ['unreadable']])
+    end
+
+    it 'fails on a lockfile of version 1' do
+      write_files('package-lock.json' => '{"lockfileVersion": 1, "dependencies": {}}')
+
+      expect(status_and_rules).to eq([1, ['unsupported']])
+    end
+
+    it 'passes the packages of the registry .npmrc sets, and of the npm registry' do
+      write_files('.npmrc' => "registry=https://npm.acme.test/\n")
+      write_lockfile('node_modules/left-pad' => private_package, 'node_modules/right-pad' => public_package)
+
+      expect(status_and_offenses).to eq([0, []])
+    end
+
+    it 'passes the packages of a registry .npmrc sets before a comment' do
+      write_files('.npmrc' => "registry=https://npm.acme.test/ ; main\n@acme:registry=https://ui.acme.test/ # ui\n")
+      write_lockfile('node_modules/left-pad' => private_package, 'node_modules/@acme/ui' =>
+        public_package.merge('resolved' => 'https://ui.acme.test/@acme/ui/-/ui-1.0.0.tgz'))
+
+      expect(status_and_offenses).to eq([0, []])
+    end
+
+    it 'passes a scoped package from the registry .npmrc sets for its scope' do
+      write_files('.npmrc' => %(@acme:registry = "https://Npm.Acme.test:8443/api/npm/"\n))
+      write_lockfile('node_modules/@acme/ui' =>
+        public_package.merge('resolved' => 'https://npm.acme.test:8443/api/npm/@acme/ui/-/ui-1.0.0.tgz'))
+
+      expect(status_and_offenses).to eq([0, []])
+    end
+
+    it 'reads a registry .npmrc takes from the environment' do
+      ENV['UMARELL_SPEC_REGISTRY'] = 'https://npm.acme.test/'
+      write_files('.npmrc' => "registry=${UMARELL_SPEC_REGISTRY}\n")
+      write_lockfile('node_modules/left-pad' => private_package)
+
+      expect(status_and_offenses).to eq([0, []])
+    ensure
+      ENV.delete('UMARELL_SPEC_REGISTRY')
+    end
+
+    it 'fails on a package from a host .npmrc does not set' do
+      write_files('.npmrc' => <<~NPMRC)
+        registry=https://npm.acme.test/
+        # registry=https://evil.test/
+        ; @x:registry=https://evil.test/
+        //evil.test/:_authToken=abc123
+        @unset:registry=${UMARELL_SPEC_UNSET}
+        [extra]
+        @y:registry=https://evil.test/
+      NPMRC
+      write_lockfile('node_modules/evil' => public_package.merge('resolved' => 'https://evil.test/evil-1.0.0.tgz'))
+      status = nil
+
+      expect { status = run_cli(request) }
+        .to output(include('"rule":"foreign-host"').and(match(/\A(?!.*abc123)/m))).to_stdout
+      expect(status).to eq(1)
+      expect(status_and_rules).to eq([1, ['foreign-host']])
+    end
+
+    it 'fails on a package over HTTP from a registry .npmrc sets' do
+      write_files('.npmrc' => "registry=http://npm.acme.test/\n")
+      write_lockfile('node_modules/left-pad' =>
+        public_package.merge('resolved' => 'http://npm.acme.test/left-pad/-/left-pad-1.3.0.tgz'))
+
+      expect(status_and_rules).to eq([1, ['insecure-url']])
+    end
+
+    # Writes a lockfile as npm does, with the root entry before these
+    def write_lockfile(packages)
+      document = { 'name' => 'app', 'lockfileVersion' => 3, 'packages' => { '' => { 'name' => 'app' }, **packages } }
+      write_files('package-lock.json' => JSON.pretty_generate(document))
+    end
+
+    def status_and_offenses
+      status = nil
+      offenses = document { status = run_cli(request) }.fetch('offenses')
+      [status, offenses]
+    end
+
+    def status_and_rules
+      status, offenses = status_and_offenses
+      [status, offenses.map { |offense| offense.fetch('rule') }]
     end
   end
 

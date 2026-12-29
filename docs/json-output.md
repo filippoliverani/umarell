@@ -22,7 +22,8 @@
     { "name": "smells", "status": "skipped" },
     { "name": "qlty", "status": "skipped" },
     { "name": "cassettes", "status": "skipped" },
-    { "name": "escapes", "status": "passed", "seconds": 0.1 }
+    { "name": "escapes", "status": "passed", "seconds": 0.1 },
+    { "name": "npm-lockfile", "status": "skipped" }
   ],
   "offenses": [
     { "tool": "rubocop", "file": "app/models/post.rb", "line": 11, "rule": "Style/Sample", "message": "Use `sample` instead of `shuffle.first`." },
@@ -54,6 +55,7 @@ Every offense has `tool`, `file`, `line`, `rule` and `message`. These tools fill
 | `qlty` | `null` and `null` | the limit's key, such as `smells` |
 | `cassettes` | the cassette and `null` | one of [its rules](checks.md#cassettes) |
 | `escapes` | the added line; `.umarell.yml` and `null` for a Qlty limit | the tool it silences, such as `rubocop` |
+| `npm-lockfile` | `package-lock.json` and the line where the package starts, or `null` when umarell finds none | one of [its rules](checks.md#npm-lockfile) |
 | `coverage` | the uncovered line | `uncovered` |
 | `mutations` | where the change starts | `survived`, `survived-uncovered` when no spec process ran the lines, or `unproven` when the specs fail in the copy without the mutation too |
 
@@ -66,7 +68,7 @@ The [subcommands](specs.md) print the same document with one entry in `tools`.
 Run umarell from the project's root directory and every `file` is relative to it. In a project with a `vendor/bundle` folder, reek's paths start with `./` when it analyzes the whole project. With a folder as the target, as in `umarell some/app --format json`, the paths have two bases:
 
 * rubocop, erb_lint and reek: the current directory, as in `some/app/lib/a.rb`.
-* brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit and `cassettes`: the target, as in `lib/a.rb`.
+* brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit, `cassettes` and `npm-lockfile`: the target, as in `lib/a.rb`.
 
 ## Claude Code hook
 

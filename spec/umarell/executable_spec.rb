@@ -165,7 +165,7 @@ describe 'umarell executable' do
 
       expect(status.exitstatus).to eq(1)
       expect(output).to match(/rubocop: failed in \d+\.\ds\nnoise\n/)
-        .and match(/1 failed, 4 passed, 12 skipped in \d+\.\ds\n\z/)
+        .and match(/1 failed, 4 passed, 13 skipped in \d+\.\ds\n\z/)
     end
 
     it 'lists the tools and the subcommands in its help' do

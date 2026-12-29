@@ -14,6 +14,7 @@ require_relative 'escapes'
 require_relative 'herb_config'
 require_relative 'mutations'
 require_relative 'npm_advisories'
+require_relative 'npm_lockfile'
 require_relative 'outcome'
 require_relative 'parsers'
 require_relative 'quality_limits'
@@ -104,7 +105,9 @@ module Umarell
     Tool.new(name: 'cassettes', advisory: true, targets: Targets.method(:cassettes),
              analysis: Cassettes.method(:analysis)),
     Tool.new(name: 'escapes', advisory: true, targets: Targets.method(:suppressions),
-             analysis: Escapes.method(:analysis))
+             analysis: Escapes.method(:analysis)),
+    Tool.new(name: 'npm-lockfile', targets: Targets.method(:npm_locked_project),
+             analysis: NpmLockfile.method(:analysis))
   ].freeze
 
   # What each subcommand runs: checks on the specs, never part of a plain run
