@@ -25,6 +25,11 @@ module Umarell
            key: [offense.rule, files.sort])
     end
 
+    # Its key ends with the files it spans, where the others end with a message
+    def repeated?
+      key.last.is_a?(Array)
+    end
+
     # Where it is listed: by file, then line
     def place
       offense.to_h.values_at(:file, :line, :rule, :message)

@@ -83,6 +83,12 @@ The file also leaves out `db` and `config`, but only when you run umarell from t
 
 A project without an `app` folder keeps reek's defaults.
 
+## smells
+
+`smells` compares the files you select with the same files at the base. To save time it reads only those files from the base, and reads the whole base when it finds repeated code or when a selected file is a symbolic link there. It uses your current `.qlty/qlty.toml` and `.reek.yml` on both sides.
+
+On a branch that changes a `.gitignore` or deletes `.reek.yml`, the base's copy of that file is not always read, so `smells` can list an old smell as new or miss a new one. It is advisory, so the exit status does not change.
+
 ## erb_lint
 
 With `-m`, `--changed`, a file or several targets, umarell gives erb_lint the selected files that match the `glob` of `.erb_lint.yml`, and those that match erb_lint's default, `**/*.html{+*,}.erb`, when the file sets none. It reads the key from `.erb_lint.yml` itself: erb_lint does not take `glob` from a file named in `inherit_from`.

@@ -79,6 +79,35 @@ describe Umarell::SmellDelta do
       .to raise_error(Umarell::Git::Error, /missing/)
   end
 
+  it 'checks out only the compared files of the base when no code is repeated' do
+    write_files('lib/count.rb' => '')
+    commit_all
+    trees = []
+    runner = ->(_paths, chdir:) { trees.push(Dir.children(File.join(chdir, 'lib')).sort) && [] }
+
+    described_class.new(['lib/tally.rb'], base: 'HEAD', runner:).call
+
+    expect(trees).to contain_exactly(%w[count.rb tally.rb], %w[tally.rb])
+  end
+
+  it 'leaves out code the base already repeats in a file that is not compared' do
+    write_files('lib/count.rb' => '')
+    commit_all
+    runner = lambda do |_paths, chdir:|
+      File.exist?(File.join(chdir, 'lib/count.rb')) ? [duplication(['lib/tally.rb', 3], ['lib/count.rb', 2])] : []
+    end
+
+    expect(described_class.new(['lib/tally.rb'], base: 'HEAD', runner:).call).to eq([])
+  end
+
+  it 'analyses the base of a symbolic link to a file that is not compared' do
+    File.symlink('tally.rb', 'lib/link.rb')
+    commit_all
+    write_files('lib/tally.rb' => 'edited')
+
+    expect(contents_analysed('lib/link.rb')).to contain_exactly("class Tally\nend\n", 'edited')
+  end
+
   it 'analyses the base with its spec folder' do
     write_files('spec/tally_spec.rb' => 'committed')
     commit_all

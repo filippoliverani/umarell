@@ -1637,7 +1637,8 @@ describe Umarell::CLI do
       run_cli(request, results)
 
       expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: '.')
-      expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: include('umarell-base'))
+      expect(Umarell::Command).to have_received(:new)
+        .with('reek', include('--config'), chdir: include('umarell-base')).at_least(:once)
     end
 
     it 'runs the Qlty and reek commands of both trees at the same time' do

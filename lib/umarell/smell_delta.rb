@@ -58,19 +58,36 @@ module Umarell
     # The new smells in file order. A smell the base has once accounts for one in the working tree
     def call
       current = CONCURRENTLY.call { @runner.call(@paths, chdir: '.') }
-      allowance = Hash.new(0).merge(base_smells.map(&:key).tally)
+      allowance = Hash.new(0).merge(base_smells(current).map(&:key).tally)
       current.value.sort_by(&:place).select { |smell| (allowance[smell.key] -= 1).negative? }
     end
 
     private
 
-    def base_smells
+    def base_smells(current)
       existing = Git.list('ls-tree', '-r', '-z', '--name-only', @base, '--', *@paths)
       return [] if existing.empty?
 
-      BaseTree.open(@base) do |tree|
+      partial_base_smells(existing, current) || smells_at_base(existing)
+    end
+
+    # From the compared files alone, nil when they are not enough: Qlty looks for repeated code in the whole tree, and
+    # a symbolic link can lead to any file of it
+    def partial_base_smells(existing, current)
+      return if links_at_base?
+
+      smells = smells_at_base(existing, files: ['--', *existing])
+      smells if current.value.none?(&:repeated?)
+    end
+
+    def links_at_base?
+      Git.list('ls-tree', '-r', '-z', @base, '--', *@paths).any? { |entry| entry.start_with?('120000 ') }
+    end
+
+    def smells_at_base(paths, **)
+      BaseTree.open(@base, **) do |tree|
         CONFIGURE.call(tree)
-        @runner.call(existing, chdir: tree)
+        @runner.call(paths, chdir: tree)
       end
     end
   end
