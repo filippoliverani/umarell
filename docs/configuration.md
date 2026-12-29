@@ -1,6 +1,6 @@
 # Configuration
 
-Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes for bundler-audit, RuboCop, reek, erb_lint and Brakeman.
+Each tool umarell runs reads its own configuration file, named in the [tables of the README](../README.md#tools-included). This page covers `.umarell.yml`, which is umarell's own file, and what umarell changes for bundler-audit, RuboCop, reek, erb_lint, Brakeman and Biome.
 
 ## .umarell.yml
 
@@ -106,3 +106,27 @@ Umarell passes `-w2` unless `config/brakeman.yml` sets `:min_confidence:`, so by
 Brakeman reads `config/brakeman.yml` by itself. Put what narrows the scan there, such as `:only_files:` and `:skip_files:`. With no warning left outside the selected files, a run under `-m`, `--changed` or targets scans once and does not scan the base.
 
 When git ignores `Gemfile.lock`, the base has none, and umarell scans the base with the lockfile the project has now. A gem whose version changed there does not add a warning under a selection. `umarell --only brakeman` lists every warning on the lockfile.
+
+## Biome
+
+Umarell runs `biome lint` on the `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.css` and `.scss` files git tracks, or on those among the selected files. It lists errors only, and an error fails the run. To make a warning count, set its rule to `error` in `biome.json`. `-a` passes `--write`, which applies the fixes Biome considers safe.
+
+Umarell needs Biome 2.3.0 or newer: an older one rejects `--css-parse-tailwind-directives` and the reporter umarell reads for `--format json`. Biome 2.3 skips `.scss` files without an error, so use 2.4.0 or newer to check them. Biome also skips a file larger than 1 MiB, and umarell does not show its warning. To check such a file, raise `files.maxSize` in `biome.json`.
+
+When neither the project nor a folder above it has a `biome.json`, `biome.jsonc`, `.biome.json` or `.biome.jsonc`, umarell passes `--css-parse-tailwind-directives=true`, so Biome reads Tailwind 4 syntax, and leaves the project's `vendor/` folder out. It recognizes that folder only when you run umarell from the project's root directory: `umarell some/app -m` also lints a modified `some/app/vendor/x.js`.
+
+When there is such a file, it decides both: umarell passes no Tailwind flag and hands over the files in `vendor/` too, and `files.includes` chooses among them.
+
+A `biome.json` in a subfolder, such as `frontend/biome.json`, fails a run from the project's root directory on the files under it: `Found a nested root configuration`. Set `"root": false` in that file and keep a `biome.json` in the root directory too, even one that holds only `{}`. Without the second file, Biome ignores the first when you run it in the subfolder. Or leave the tool out with `--except biome`.
+
+Biome runs whatever other linter the project has. A project that lints with ESLint or Stylelint is checked against Biome's recommended rules too. Turn off the rules you do not want in a `biome.json`, or leave the tool out with `--except biome`.
+
+The directives of Tailwind 3, such as `@tailwind base;`, each fail `lint/suspicious/noUnknownAtRules`. Turn the rule off in `biome.json`. This one also keeps what umarell does by default:
+
+```json
+{
+  "files": { "includes": ["**", "!vendor/**"] },
+  "css": { "parser": { "tailwindDirectives": true } },
+  "linter": { "rules": { "suspicious": { "noUnknownAtRules": "off" } } }
+}
+```

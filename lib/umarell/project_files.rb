@@ -4,7 +4,8 @@ require_relative 'changes'
 require_relative 'git'
 
 module Umarell
-  # How the files of one kind are told apart and found in a project: cassettes, shell scripts, Dockerfiles
+  # How the files of one kind are told apart and found in a project: cassettes, shell scripts, Dockerfiles,
+  # scripts and stylesheets
   module ProjectFiles
     # The first line of a sh or bash script, for git grep and for Ruby
     SHEBANG = '^#!.*[/ ](ba)?sh( |$)'
@@ -12,6 +13,8 @@ module Umarell
     # The key every VCR cassette starts with, for git grep and for Ruby
     CASSETTE = '^http_interactions:'
     YAML_FILES = %w[*.yml *.yaml].freeze
+    # What biome lints, for git ls-files and for File.fnmatch?
+    WEB_SOURCES = %w[*.js *.mjs *.cjs *.jsx *.ts *.mts *.cts *.tsx *.css *.scss].freeze
 
     module_function
 
@@ -40,9 +43,18 @@ module Umarell
       File.file?(path) && File.open(path, 'rb', &:gets).to_s.match?(SHEBANG)
     end
 
-    def dockerfiles(project)
-      Git.list('ls-files', '-z', '--', DOCKERFILES, chdir: project)
+    def dockerfiles(project) = tracked(project, DOCKERFILES)
+
+    def web_sources(project) = tracked(project, *WEB_SOURCES)
+
+    # The files git tracks, without those deleted from the disk
+    def tracked(project, *patterns)
+      Git.list('ls-files', '-z', '--', *patterns, chdir: project)
          .select { |path| File.file?(File.join(project, path)) }
+    end
+
+    def web_source?(path)
+      WEB_SOURCES.any? { |pattern| File.fnmatch?(pattern, path, File::FNM_DOTMATCH) }
     end
   end
 end

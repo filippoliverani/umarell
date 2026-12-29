@@ -1,0 +1,87 @@
+{
+  "source": {
+    "name": "Biome",
+    "url": "https://biomejs.dev"
+  },
+  "diagnostics": [
+    {
+      "code": {
+        "url": "https://biomejs.dev/linter/rules/no-double-equals",
+        "value": "lint/suspicious/noDoubleEquals"
+      },
+      "location": {
+        "path": "app/javascript/a.js",
+        "range": {
+          "end": {
+            "column": 9,
+            "line": 2
+          },
+          "start": {
+            "column": 7,
+            "line": 2
+          }
+        }
+      },
+      "message": "Using == may be unsafe if you are relying on type coercion.",
+      "severity": "ERROR",
+      "suggestions": [
+        {
+          "range": {
+            "end": {
+              "column": 9,
+              "line": 2
+            },
+            "start": {
+              "column": 9,
+              "line": 2
+            }
+          },
+          "text": "="
+        }
+      ]
+    },
+    {
+      "code": {
+        "url": "https://biomejs.dev/linter/rules/no-debugger",
+        "value": "lint/suspicious/noDebugger"
+      },
+      "location": {
+        "path": "app/javascript/a.js",
+        "range": {
+          "end": {
+            "column": 24,
+            "line": 2
+          },
+          "start": {
+            "column": 15,
+            "line": 2
+          }
+        }
+      },
+      "message": "This is an unexpected use of the debugger statement.",
+      "severity": "ERROR",
+      "suggestions": [
+        {
+          "range": {
+            "end": {
+              "column": 25,
+              "line": 2
+            },
+            "start": {
+              "column": 15,
+              "line": 2
+            }
+          },
+          "text": ""
+        }
+      ]
+    },
+    {
+      "code": {
+        "value": "fs/cantRead"
+      },
+      "message": "Cannot read file.",
+      "severity": "ERROR"
+    }
+  ]
+}

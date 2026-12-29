@@ -16,7 +16,7 @@ One command and one dependency run [five analyzers](#tools-included) on a Ruby o
 
 The same command runs more checks:
 
-* When you install the [external tools](#external-tools), it looks for leaked secrets and checks shell scripts, Dockerfiles, GitHub workflows and code quality limits.
+* When you install the [external tools](#external-tools), it looks for leaked secrets and checks JavaScript, CSS, shell scripts, Dockerfiles, GitHub workflows and code quality limits.
 * [Two checks of its own](#umarells-own-checks) need nothing installed: `cassettes` looks for credentials recorded in VCR cassettes, and `escapes` lists the suppressions a change adds.
 
 Two [subcommands](#subcommands) check the specs: `umarell coverage` finds changed lines no spec ran, and `umarell mutations` finds changes no spec notices. Both work with RSpec and with minitest.
@@ -47,9 +47,10 @@ If the project used an earlier version, read [Upgrading](#upgrading) first: a ru
 ## Requirements
 
 * MRI 3.3+
-* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads
+* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, biome, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads
 * bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one.
 * for the [external tools](#external-tools), their binaries
+* biome 2.3.0 or newer, and 2.4.0 or newer to check SCSS files
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
 
 Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page.
@@ -77,13 +78,13 @@ A single folder counts as a project of its own, so `umarell lib` makes bundler-a
 
 `--only` and `--except` take the tool names that `umarell --help` lists, separated by commas. They do not go together.
 
-Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell never rewrites your files. With it, rubocop applies only the corrections it considers safe. Add `--verbose` as well to see what rubocop corrected.
+Add `-a` to let rubocop, erb_lint and biome fix what they can. Without it, umarell never rewrites your files. With it, rubocop and biome apply only the corrections they consider safe. Add `--verbose` as well to see what rubocop corrected.
 
 ### Sample output
 
 ```
 $ umarell -m
-==> Running 14 tools
+==> Running 15 tools
 
 ==> rubocop: failed in 1.5s
 Inspecting 1 file
@@ -111,11 +112,12 @@ shellcheck     skipped  no supported files
 hadolint       skipped  no supported files
 actionlint     skipped  no supported files
 zizmor         skipped  no supported files
+biome          skipped  no supported files
 smells         skipped  no .qlty/qlty.toml
 qlty           skipped  no limit set in .umarell.yml
 cassettes      skipped  no cassettes
 escapes        passed   0.1s
-==> 2 failed, 3 passed, 9 skipped in 1.6s
+==> 2 failed, 3 passed, 10 skipped in 1.6s
 ```
 
 A tool that failed, and an advisory tool with findings, gets a line that starts with `==>` and names its state, then its output. A tool that passed appears only in the summary, as a skipped one does. The summary has one row per tool: its name, its state, then the seconds it took or the reason it was skipped. A run of several tools ends with the totals and the seconds of the whole run.
@@ -171,7 +173,7 @@ Whenever bundler-audit runs, it first updates its advisory database from GitHub.
 On a whole project:
 
 * trufflehog scans the files changed since the base, and leaves out the rest of the tree and its history.
-* shellcheck and hadolint check only the files git tracks.
+* shellcheck, hadolint and biome check only the files git tracks.
 * `cassettes` checks every cassette git does not ignore, tracked or not.
 * `smells` and `escapes` are skipped, because they compare the files you select with the base.
 
@@ -206,8 +208,8 @@ Options:
 
 Tools:
     bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog
-    shellcheck, hadolint, actionlint, zizmor, smells, qlty
-    cassettes, escapes
+    shellcheck, hadolint, actionlint, zizmor, biome, smells
+    qlty, cassettes, escapes
 
 Commands, each with its own --help:
     umarell coverage     Fail when no spec ran a changed line
@@ -249,6 +251,7 @@ You install these yourself, and umarell runs each one whose binary it finds.
 | [hadolint](https://github.com/hadolint/hadolint) | mistakes in the `Dockerfile*` files at the root of the project, `.dockerignore` ones left out | `.hadolint.yaml` | [hadolint](https://github.com/hadolint/hadolint#install) |
 | [actionlint](https://github.com/rhysd/actionlint) | mistakes in GitHub workflows | `.github/actionlint.yaml` | [actionlint](https://github.com/rhysd/actionlint/blob/main/docs/install.md) |
 | [zizmor](https://github.com/zizmorcore/zizmor) | security holes in GitHub workflows, `.github/dependabot.yml` and the composite actions under `.github/actions`, offline | `.github/zizmor.yml` | [zizmor](https://docs.zizmor.sh/installation/) |
+| [biome](https://biomejs.dev) | mistakes in the JavaScript, TypeScript, CSS and SCSS files git tracks | `biome.json` | [biome](https://biomejs.dev/installation/install-biome/) |
 | [smells](https://github.com/qltysh/qlty), run with `qlty` and `reek`, advisory | smells the selected files have now and lacked at the base | `.qlty/qlty.toml` and `.reek.yml` | [qlty](https://github.com/qltysh/qlty#installation) |
 | [qlty](https://github.com/qltysh/qlty) | smells, debt and complexity above the project's limits | `.qlty/qlty.toml`, and the limits in [`.umarell.yml`](docs/configuration.md#umarellyml) | [qlty](https://github.com/qltysh/qlty#installation) |
 
@@ -274,7 +277,7 @@ Each needs some setup in the project first, which [Checking the specs](docs/spec
 
 ## Configuration
 
-Each tool reads its own file, named in the [tables above](#tools-included). Umarell brings its own configuration for RuboCop when the project has none, and for reek when a Rails application has none.
+Each tool reads its own file, named in the [tables above](#tools-included). Umarell brings its own configuration for RuboCop when the project has none, and for reek when a Rails application has none. Without a Biome configuration, biome reads Tailwind 4 syntax and leaves `vendor/` out: [Biome](docs/configuration.md#biome) has the details.
 
 An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether `cassettes` can fail the run, the erb_lint cache, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) lists every key.
 
@@ -346,6 +349,7 @@ From 4.x to 5.0.0:
 * zizmor also audits `.github/dependabot.yml` and the composite actions.
 * Brakeman takes its confidence level from `config/brakeman.yml` when the file sets one.
 * erb_lint follows the `glob` of `.erb_lint.yml`.
+* biome runs when it is installed, also in a project that lints with ESLint or Stylelint, and its errors fail the run. With `--strict` a missing `biome` binary fails the run too, when git tracks a file biome checks: install it or add `--except biome`.
 
 From 3.x to 4.0.0:
 

@@ -1,6 +1,7 @@
 # frozen_string_literal: true
 
 require_relative 'arguments'
+require_relative 'biome_defaults'
 require_relative 'brakeman_defaults'
 require_relative 'brakeman_scan'
 require_relative 'bundler_audit_config'
@@ -68,6 +69,11 @@ module Umarell
     Tool.new(name: 'zizmor', requires: { 'zizmor' => 'https://docs.zizmor.sh/installation/' },
              options: ['--offline'], command_options: IN_PROJECT, targets: Targets.method(:github_automation),
              json_options: %w[--format json], parser: Parsers.method(:zizmor)),
+    Tool.new(name: 'biome', requires: { 'biome' => 'https://biomejs.dev/installation/install-biome/' },
+             options: %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched],
+             config_options: BiomeDefaults.method(:options), command_options: IN_PROJECT,
+             autofix_options: ['--write'], targets: Targets.method(:web_sources),
+             json_options: ['--reporter=rdjson'], parser: Parsers.method(:biome)),
     Tool.new(name: 'smells', requires: QLTY, advisory: true, targets: Targets.method(:smell_sources),
              analysis: SmellDelta.method(:analysis)),
     Tool.new(name: 'qlty', requires: QLTY, targets: Targets.method(:limited_project),
@@ -154,7 +160,7 @@ module Umarell
     end
 
     # Starts the tool and returns what waits for its outcome. With autofix the wait itself runs it, so the tools
-    # run one after another: rubocop and erb_lint both rewrite files
+    # run one after another: rubocop, erb_lint and biome rewrite files
     def start(tool)
       run = -> { done(outcome_of(tool)) }
       return run if request.autofix?

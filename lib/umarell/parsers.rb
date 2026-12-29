@@ -89,6 +89,14 @@ module Umarell
                   message: "#{finding.fetch('desc')}: #{symbolic.fetch('annotation')}")
     end
 
+    def biome(output)
+      JSON.parse(output).fetch('diagnostics').map do |diagnostic|
+        Offense.new(tool: 'biome', file: diagnostic.dig('location', 'path'),
+                    line: diagnostic.dig('location', 'range', 'start', 'line'),
+                    rule: diagnostic.dig('code', 'value'), message: diagnostic.fetch('message'))
+      end
+    end
+
     def reek_smells(output) = reek(output).map { |offense| Smell.of(offense.with(tool: 'smells')) }
 
     def qlty_smells(output)

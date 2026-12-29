@@ -1,5 +1,6 @@
 # frozen_string_literal: true
 
+require_relative 'biome_defaults'
 require_relative 'changes'
 require_relative 'config'
 require_relative 'erb_lint_glob'
@@ -158,6 +159,10 @@ module Umarell
       whole = request.whole_project?
       paths = whole ? ProjectFiles.dockerfiles(request.project) : matching(request, ProjectFiles::DOCKERFILES)
       Target.of(paths.reject { |path| path.end_with?('.dockerignore') })
+    end
+
+    def web_sources(request)
+      Target.of(BiomeDefaults.paths(request, relative(request.files)))
     end
 
     def workflows(request) = Target.of(github_files(request, [WORKFLOWS]))

@@ -98,6 +98,16 @@ describe Umarell::Parsers do
     )
   end
 
+  it 'reads biome findings' do
+    expect(described_class.biome(fixture('biome.json'))).to eq(
+      [Umarell::Offense.new(tool: 'biome', file: 'app/javascript/a.js', line: 2, rule: 'lint/suspicious/noDoubleEquals',
+                            message: 'Using == may be unsafe if you are relying on type coercion.'),
+       Umarell::Offense.new(tool: 'biome', file: 'app/javascript/a.js', line: 2, rule: 'lint/suspicious/noDebugger',
+                            message: 'This is an unexpected use of the debugger statement.'),
+       Umarell::Offense.new(tool: 'biome', file: nil, line: nil, rule: 'fs/cantRead', message: 'Cannot read file.')]
+    )
+  end
+
   it 'reads Qlty smells with their effort' do
     smell = described_class.qlty_smells(fixture('qlty_smells.json')).last
 

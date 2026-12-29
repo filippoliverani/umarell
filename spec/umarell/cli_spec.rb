@@ -176,11 +176,12 @@ describe Umarell::CLI do
       hadolint       skipped  no supported files
       actionlint     skipped  no supported files
       zizmor         skipped  no supported files
+      biome          skipped  no supported files
       smells         skipped  no .qlty/qlty.toml
       qlty           skipped  no limit set in .umarell.yml
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
-      ==> 1 failed, 2 passed, 11 skipped in 0.0s
+      ==> 1 failed, 2 passed, 12 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -670,6 +671,7 @@ describe Umarell::CLI do
           { 'name' => 'hadolint', 'status' => 'skipped' },
           { 'name' => 'actionlint', 'status' => 'skipped' },
           { 'name' => 'zizmor', 'status' => 'skipped' },
+          { 'name' => 'biome', 'status' => 'skipped' },
           { 'name' => 'smells', 'status' => 'skipped' },
           { 'name' => 'qlty', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
@@ -741,7 +743,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 9 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 10 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -783,7 +785,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 9 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 10 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -960,6 +962,58 @@ describe Umarell::CLI do
 
       expect(Umarell::Command).to have_received(:new).with('hadolint', ['Dockerfile'], chdir: './').twice
     end
+
+    it 'runs biome on the tracked scripts and stylesheets' do
+      write_files('app/javascript/a.js' => '', 'app/assets/b.scss' => '', 'icon.svg' => '', 'a.rb' => '')
+      commit_all
+      write_files('c.js' => '')
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with(
+        'biome',
+        %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched
+           --css-parse-tailwind-directives=true app/assets/b.scss app/javascript/a.js], chdir: './'
+      )
+    end
+
+    it 'leaves vendored scripts out of biome and reads Tailwind when the project has no Biome configuration' do
+      write_files('app/javascript/a.js' => '', 'vendor/javascript/pin.js' => '')
+      commit_all
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with(
+        'biome',
+        %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched
+           --css-parse-tailwind-directives=true app/javascript/a.js], chdir: './'
+      )
+    end
+
+    it "leaves the files and the flags to the project's Biome configuration" do
+      write_files('app/javascript/a.js' => '', 'vendor/javascript/pin.js' => '', 'biome.json' => '{}')
+      commit_all
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new).with(
+        'biome',
+        %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched
+           app/javascript/a.js vendor/javascript/pin.js], chdir: './'
+      )
+    end
+
+    it 'follows a Biome configuration in a folder above the project' do
+      write_files('biome.jsonc' => '{}', 'app/vendor/x.js' => '')
+      commit_all
+
+      run_cli(Umarell::Request.new(project: 'app'))
+
+      expect(Umarell::Command).to have_received(:new).with(
+        'biome', %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched vendor/x.js],
+        chdir: 'app'
+      )
+    end
   end
 
   context 'with the selected files on disk' do
@@ -997,6 +1051,37 @@ describe Umarell::CLI do
       run_cli(Umarell::Request.new(files: ['bin/greet', 'a.rb'], selection: :targets))
 
       expect(Umarell::Command).to have_received(:new).with('shellcheck', ['bin/greet'], chdir: './')
+    end
+
+    it 'hands biome only the scripts and stylesheets' do
+      run_cli(Umarell::Request.new(files: ['app/a.ts', '.eslintrc.cjs', 'a.rb'], selection: :targets))
+
+      expect(Umarell::Command).to have_received(:new).with(
+        'biome',
+        %w[lint --diagnostic-level=error --max-diagnostics=none --no-errors-on-unmatched
+           --css-parse-tailwind-directives=true app/a.ts .eslintrc.cjs], chdir: './'
+      )
+    end
+
+    it "lists biome's findings" do
+      found = success.with(status: 1, stdout: fixture('biome.json'))
+      request = Umarell::Request.new(files: ['app/javascript/a.js'], selection: :targets, only: ['biome'],
+                                     format: :compact)
+      status = nil
+
+      expect { status = run_cli(request, 'biome' => found) }.to output(
+        include('app/javascript/a.js:2: (lint/suspicious/noDebugger) ' \
+                'This is an unexpected use of the debugger statement.')
+      ).to_stdout
+      expect(status).to eq(1)
+      expect(Umarell::Command).to have_received(:new)
+        .with('biome', include('--reporter=rdjson'), chdir: './')
+    end
+
+    it "fixes biome's findings with --write" do
+      run_cli(Umarell::Request.new(files: ['a.js'], selection: :targets, autofix: true))
+
+      expect(Umarell::Command).to have_received(:new).with('biome', include('--write'), chdir: './')
     end
   end
 
@@ -1434,12 +1519,30 @@ describe Umarell::CLI do
         <%# erblint:disable SpaceInHtmlTag %>
         key = 'abc' # trufflehog:ignore
         # simplecov:disable branch
+        // biome-ignore lint/suspicious/noDebugger: wanted
       TEXT
 
       expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') }).to eq(
         [[1, 'rubocop'], [2, 'reek'], [4, 'simplecov'], [5, 'shellcheck'], [6, 'hadolint'], [7, 'zizmor'],
-         [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov']]
+         [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov'], [11, 'biome']]
       )
+    end
+
+    it 'lists a biome-ignore only where a comment starts with it' do
+      commit_all
+      write_files('new.txt' => <<~TEXT)
+        // biome-ignore lint/suspicious/noDebugger: wanted
+        {/* biome-ignore lint/a11y/useAltText: decorative */}
+        /*
+         * biome-ignore lint/suspicious/noDebugger: wanted
+        biome-ignore lint/suspicious/noDebugger: wanted
+         */
+        'biome' => /biome-ignore.*/
+        // see biome-ignore in the documentation
+      TEXT
+
+      expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') })
+        .to eq([[1, 'biome'], [2, 'biome'], [4, 'biome'], [5, 'biome']])
     end
 
     it 'reads a changed file that is not UTF-8' do

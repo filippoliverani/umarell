@@ -9,9 +9,9 @@ Gem::Specification.new do |s|
   s.required_ruby_version = '>= 3.3'
   s.authors = ['Filippo Liverani']
   s.description = 'Umarell runs bundler-audit, brakeman, rubocop, erb_lint and reek on a Ruby project with one ' \
-                  'command, and, when they are installed, trufflehog, shellcheck, hadolint, actionlint, zizmor ' \
-                  'and qlty. It also finds changed lines no spec ran and changes no spec notices. Each tool keeps ' \
-                  'its own configuration, and the exit status is non-zero when one of them reports a problem.'
+                  'command, and, when they are installed, trufflehog, shellcheck, hadolint, actionlint, zizmor, ' \
+                  'biome and qlty. It also finds changed lines no spec ran and changes no spec notices. Each tool ' \
+                  'keeps its own configuration, and the exit status is non-zero when one of them reports a problem.'
 
   s.email = '1382917+filippoliverani@users.noreply.github.com'
   s.files = `git ls-files exe lib config docs LICENSE.txt README.md CHANGELOG.md`.split("\n")
