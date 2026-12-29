@@ -2,6 +2,7 @@
 
 require 'date'
 require 'json'
+require 'timeout'
 require 'tmpdir'
 
 describe Umarell::CLI do
@@ -1637,6 +1638,19 @@ describe Umarell::CLI do
 
       expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: '.')
       expect(Umarell::Command).to have_received(:new).with('reek', include('--config'), chdir: include('umarell-base'))
+    end
+
+    it 'runs the Qlty and reek commands of both trees at the same time' do
+      edit_a_committed_file
+      started = Queue.new
+      wait_for_all = lambda do |*|
+        started << true
+        Timeout.timeout(5) { sleep 0.01 until started.size == 4 }
+        none
+      end
+
+      expect { run_cli(request, 'qlty' => wait_for_all, 'reek' => wait_for_all) }
+        .to output(/^smells +passed/).to_stdout
     end
 
     def edit_a_committed_file

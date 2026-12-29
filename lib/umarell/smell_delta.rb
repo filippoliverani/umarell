@@ -14,12 +14,15 @@ module Umarell
   # The Qlty and reek smells some files have in the working tree and lack at the base commit
   class SmellDelta
     REEK = %w[--format json --failure-exit-code 0 --force-exclusion].freeze
+    # The value raises what the block raised, so the thread does not print it too
+    CONCURRENTLY = ->(&block) { Thread.new(&block).tap { |thread| thread.report_on_exception = false } }
+    REEK_SMELLS = lambda do |config, ruby, chdir:|
+      Parsers.reek_smells(Command.new('reek', [*REEK, *config, '--', *ruby], chdir:).run.checked.stdout)
+    end
     RUN = lambda do |reek_config, paths, chdir:|
       ruby = paths.grep(/\.rb\z/)
-      smells = Parsers.qlty_smells(Qlty.run('smells', '--', *paths, chdir:))
-      reek = Command.new('reek', [*REEK, *reek_config, '--', *ruby], chdir:)
-      smells += Parsers.reek_smells(reek.run.checked.stdout) if ruby.any?
-      smells
+      reek = CONCURRENTLY.call { ruby.any? ? REEK_SMELLS.call(reek_config, ruby, chdir:) : [] }
+      Parsers.qlty_smells(Qlty.run('smells', '--', *paths, chdir:)) + reek.value
     end
     # Copies today's configuration into a tree, so that a change to it does not make every smell new
     CONFIGURE = lambda do |tree|
@@ -54,8 +57,9 @@ module Umarell
 
     # The new smells in file order. A smell the base has once accounts for one in the working tree
     def call
+      current = CONCURRENTLY.call { @runner.call(@paths, chdir: '.') }
       allowance = Hash.new(0).merge(base_smells.map(&:key).tally)
-      @runner.call(@paths, chdir: '.').sort_by(&:place).select { |smell| (allowance[smell.key] -= 1).negative? }
+      current.value.sort_by(&:place).select { |smell| (allowance[smell.key] -= 1).negative? }
     end
 
     private
