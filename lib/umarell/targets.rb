@@ -95,6 +95,10 @@ module Umarell
       Target.of(relative(request.files).select { |path| File.file?(path) })
     end
 
+    def spec_sources(request)
+      Target.of(SpecMap.for(request.project).sources(selected(request).checked.paths), empty: 'no source files')
+    end
+
     # The selected files, and .umarell.yml when the selection deleted it
     def suppressions(request)
       target = selected(request)

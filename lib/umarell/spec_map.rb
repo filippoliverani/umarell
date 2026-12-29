@@ -34,11 +34,20 @@ module Umarell
       (given_specs(paths) + mapped.select { |path| spec?(path) }).uniq.sort
     end
 
+    # The sources without any spec, each with the first place one is looked for
+    def missing(paths)
+      sources(paths).reject { |path| covered?(path) }.map { |path| [path, candidates(path).first] }
+    end
+
     private
 
     def candidates(path)
       root = @roots.keys.find { |prefix| path.start_with?(prefix) }
       @suite.specs_of(path.sub(root, @roots.fetch(root)))
+    end
+
+    def covered?(source)
+      candidates(source).any? { |path| spec?(path) }
     end
 
     def spec?(path)

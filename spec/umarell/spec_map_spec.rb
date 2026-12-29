@@ -57,6 +57,13 @@ describe Umarell::SpecMap do
       expect(map.specs(['app/services/tax_service.rb', 'config/ci.rb'])).to eq([])
     end
 
+    it 'names the sources without a spec and where it would be' do
+      write_files('spec/models/post_spec.rb' => '', 'spec/requests/posts_controller_spec.rb' => '')
+
+      expect(map.missing(['app/models/post.rb', 'app/models/tag.rb', 'app/controllers/posts_controller.rb']))
+        .to eq([['app/models/tag.rb', 'spec/models/tag_spec.rb']])
+    end
+
     it 'selects the Ruby files under the source folders' do
       expect(map.sources(['app/a.rb', 'lib/b.rb', 'lib/tasks/c.rake', 'config/d.rb', 'spec/a_spec.rb']))
         .to eq(['app/a.rb', 'lib/b.rb'])

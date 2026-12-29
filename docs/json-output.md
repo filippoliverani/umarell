@@ -23,7 +23,8 @@
     { "name": "qlty", "status": "skipped" },
     { "name": "cassettes", "status": "skipped" },
     { "name": "escapes", "status": "passed", "seconds": 0.1 },
-    { "name": "npm-lockfile", "status": "skipped" }
+    { "name": "npm-lockfile", "status": "skipped" },
+    { "name": "specs", "status": "passed", "seconds": 0.0 }
   ],
   "offenses": [
     { "tool": "rubocop", "file": "app/models/post.rb", "line": 11, "rule": "Style/Sample", "message": "Use `sample` instead of `shuffle.first`." },
@@ -56,6 +57,7 @@ Every offense has `tool`, `file`, `line`, `rule` and `message`. These tools fill
 | `cassettes` | the cassette and `null` | one of [its rules](checks.md#cassettes) |
 | `escapes` | the added line; `.umarell.yml` and `null` for a Qlty limit | the tool it silences, such as `rubocop` |
 | `npm-lockfile` | `package-lock.json` and the line where the package starts, or `null` when umarell finds none | one of [its rules](checks.md#npm-lockfile) |
+| `specs` | the source file and `null` | `no-spec` |
 | `coverage` | the uncovered line | `uncovered` |
 | `mutations` | where the change starts | `survived`, `survived-uncovered` when no spec process ran the lines, or `unproven` when the specs fail in the copy without the mutation too |
 

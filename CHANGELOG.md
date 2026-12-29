@@ -21,6 +21,7 @@
 
 - `require 'umarell/minitest'` in a test helper records which tests ran which lines, as `umarell/rspec` does for specs.
 - `cassettes.advisory: false` in `.umarell.yml` makes a `cassettes` finding fail the run, in every format and for every selection of files. Without it `cassettes` is advisory, as before.
+- With `-m`, `--changed`, a file or several targets, `specs` lists the selected Ruby files under `app/` and `lib/` that have no spec or test file where the project's layout puts one. It is advisory.
 - `erb_lint.cache: true` in `.umarell.yml` has erb_lint cache its results on a whole-project run without `-a`, in `umarell/erb_lint` under `$XDG_CACHE_HOME` or `~/.cache`. A second run lints only the templates that changed. [Configuration](docs/configuration.md#erb_lint) says when a cached result can be wrong.
 - `coverage.report` in `.umarell.yml` names the SimpleCov report `umarell coverage` reads, for a project that changed `SimpleCov.coverage_dir`. Default: `coverage/coverage.json`.
 

@@ -186,7 +186,8 @@ describe Umarell::CLI do
       cassettes      skipped  no cassettes
       escapes        skipped  no supported files
       npm-lockfile   skipped  no package-lock.json
-      ==> 1 failed, 2 passed, 15 skipped in 0.0s
+      specs          skipped  no supported files
+      ==> 1 failed, 2 passed, 16 skipped in 0.0s
     SUMMARY
 
     expect { run_cli(Umarell::Request.new(files: ['README.md']), 'rubocop' => success.with(status: 1)) }
@@ -725,7 +726,8 @@ describe Umarell::CLI do
           { 'name' => 'qlty', 'status' => 'skipped' },
           { 'name' => 'cassettes', 'status' => 'skipped' },
           { 'name' => 'escapes', 'status' => 'skipped' },
-          { 'name' => 'npm-lockfile', 'status' => 'skipped' }
+          { 'name' => 'npm-lockfile', 'status' => 'skipped' },
+          { 'name' => 'specs', 'status' => 'skipped' }
         ]
       )
       expect(run_cli(request, results)).to eq(1)
@@ -793,7 +795,7 @@ describe Umarell::CLI do
                 "::error file=a.rb,line=1,title=Style/Sample::Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\n::error file=b.rb,line=3,title=NilCheck::A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 13 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 14 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
       expect(Umarell::Command).to have_received(:new)
@@ -835,7 +837,7 @@ describe Umarell::CLI do
                 "a.rb:1: (Style/Sample) Use `sample` instead of `shuffle.first`.\n",
                 "==> reek: failed in 0.0s\n",
                 "\nb.rb:3: (NilCheck) A#m performs a nil-check\n")
-          .and(end_with("==> 2 failed, 3 passed, 13 skipped in 0.0s\n"))
+          .and(end_with("==> 2 failed, 3 passed, 14 skipped in 0.0s\n"))
       ).to_stdout
       expect(status).to eq(1)
     end
@@ -1816,6 +1818,33 @@ describe Umarell::CLI do
     def status_and_rules
       status, offenses = status_and_offenses
       [status, offenses.map { |offense| offense.fetch('rule') }]
+    end
+  end
+
+  context 'with the specs of the selected sources' do
+    let(:request) { Umarell::Request.new(files: %w[lib/a.rb lib/b.rb], selection: :targets, only: ['specs']) }
+
+    before { write_files('lib/a.rb' => '', 'lib/b.rb' => '', 'spec/a_spec.rb' => '') }
+
+    it 'lists the selected sources without a spec, without failing' do
+      status = nil
+
+      expect(document { status = run_cli(request.with(format: :json)) }).to include(
+        'tools' => [{ 'name' => 'specs', 'status' => 'advisory', 'seconds' => 0.0 }],
+        'offenses' => [{ 'tool' => 'specs', 'file' => 'lib/b.rb', 'line' => nil, 'rule' => 'no-spec',
+                         'message' => 'no spec file, expected spec/b_spec.rb' }]
+      )
+      expect(status).to eq(0)
+    end
+
+    it 'passes when every selected source has a spec' do
+      expect { run_cli(request.with(files: ['lib/a.rb'])) }.to output(/^specs +passed/).to_stdout
+      expect(offenses_of(request.with(files: ['lib/a.rb']))).to eq([])
+    end
+
+    it 'skips specs on a whole project' do
+      expect { run_cli(Umarell::Request.new(only: ['specs'])) }
+        .to output(/^specs +skipped  runs only on selected files$/).to_stdout
     end
   end
 

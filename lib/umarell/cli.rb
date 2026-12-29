@@ -12,6 +12,7 @@ require_relative 'coverage'
 require_relative 'erb_lint_cache'
 require_relative 'escapes'
 require_relative 'herb_config'
+require_relative 'missing_specs'
 require_relative 'mutations'
 require_relative 'npm_advisories'
 require_relative 'npm_lockfile'
@@ -107,7 +108,9 @@ module Umarell
     Tool.new(name: 'escapes', advisory: true, targets: Targets.method(:suppressions),
              analysis: Escapes.method(:analysis)),
     Tool.new(name: 'npm-lockfile', targets: Targets.method(:npm_locked_project),
-             analysis: NpmLockfile.method(:analysis))
+             analysis: NpmLockfile.method(:analysis)),
+    Tool.new(name: 'specs', advisory: true, targets: Targets.method(:spec_sources),
+             analysis: MissingSpecs.method(:analysis))
   ].freeze
 
   # What each subcommand runs: checks on the specs, never part of a plain run

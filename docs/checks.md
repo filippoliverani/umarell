@@ -1,6 +1,6 @@
 # Umarell's own checks
 
-`cassettes`, `escapes` and `npm-lockfile` are part of umarell and need nothing installed. `npm-lockfile` fails the run on a finding. The other two are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
+`cassettes`, `escapes`, `npm-lockfile` and `specs` are part of umarell and need nothing installed. `npm-lockfile` fails the run on a finding. The other three are advisory: they print what they found and leave the exit status alone. `cassettes` fails the run on a finding when [`.umarell.yml`](configuration.md#umarellyml) sets `cassettes.advisory: false`. To leave one out, run `umarell --except cassettes`.
 
 `escapes` needs a git repository, and so does `cassettes` unless you name the files to check.
 
@@ -91,3 +91,22 @@ It leaves out the project itself, its workspaces, local packages (`file:` and li
 The accepted hosts are `registry.npmjs.org` and those of the `registry=` and `@scope:registry=` lines in the project's `.npmrc`. Umarell compares the host alone, without the port and the path, and accepts the registry of a scope for every package. It replaces `${NAME}` with the environment variable and leaves out a comment after the value, as npm does. A line whose variable is not set adds no host.
 
 Umarell does not read `~/.npmrc`, so name a private registry in the project's file. A package over plain HTTP fails even when `.npmrc` sets its registry.
+
+## specs
+
+Lists the Ruby files a change touches that have no spec file. It runs with `-m`, `--changed` or targets, and is skipped on a whole project:
+
+```
+$ umarell -m --only specs
+==> Running specs
+
+==> specs: advisory in 0.0s
+app/models/post.rb: (no-spec) no spec file, expected spec/models/post_spec.rb
+Source files without a spec: 1, advisory
+
+specs  advisory  0.0s
+```
+
+It looks at the `.rb` files under `lib`, and under `app` when the project has that folder. The spec is looked for where `umarell mutations` looks: [Which specs it runs](specs.md#which-specs-it-runs) has the table. When there are several places, one spec is enough, and the message names the first.
+
+It goes by file names alone. A file covered by a spec with another name is listed, and an empty spec file counts. [`umarell coverage`](specs.md#umarell-coverage) says which changed lines the specs ran.
