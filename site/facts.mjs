@@ -35,7 +35,7 @@ Commands, each with its own --help:
 // Each item is README fragments the page joins with ": ".
 export const requirements = [
   ["MRI 3.3+"],
-  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads"],
+  ["git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads"],
   ["Every external binary is optional. Umarell skips a tool whose binary is missing and prints the link to its install page."],
   ["a `.qlty/qlty.toml` in the project, for `smells` and `qlty`"],
   ["bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one."],

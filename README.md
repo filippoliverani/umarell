@@ -12,7 +12,7 @@ Website: [umarell.filippoliverani.com](https://umarell.filippoliverani.com)
 
 ## Why
 
-One command and one dependency run [five analyzers](#tools-included) on a Ruby project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. Each tool keeps its own configuration, and the exit status tells you whether any of them failed.
+One command and one dependency run [five analyzers](#tools-included) on a Ruby or Rails project. They look for vulnerable gems, security holes, style offenses in Ruby and ERB, and code smells. Each tool keeps its own configuration, and the exit status tells you whether any of them failed.
 
 The same command runs more checks:
 
@@ -42,12 +42,12 @@ Or install it globally and run `umarell`:
 gem install umarell
 ```
 
-Upgrading from 4.x? In version 5.0.0 brakeman, under a selection of files, also fails on the warnings the change causes in other files, and a change that only deletes files runs the tools. `umarell mutations` runs in a project with minitest tests, and a project without a RuboCop configuration is also checked with rubocop-minitest. zizmor also audits `.github/dependabot.yml` and the composite actions, Brakeman takes its confidence level from `config/brakeman.yml` when the file sets one, and erb_lint follows the `glob` of `.erb_lint.yml`. Each can fail a run that passed: the [changelog](CHANGELOG.md) has the details. Upgrading from 3.x? In version 4.0.0 a tool that passed prints nothing unless you add `--verbose`, the summary is a table, and `umarell coverage` fails on a stale report. With `-m`, `--changed`, a file or several targets, brakeman, qlty and bundler-audit can run too, so a run that passed may fail: [Which files each run checks](#which-files-each-run-checks) says when. Upgrading from 2.x? Version 3.0.0 runs seven more tools, so a project that passed may see new failures. `--except` leaves a tool out: `umarell --except trufflehog,shellcheck`. The [changelog](CHANGELOG.md) lists every breaking change.
+If the project used an earlier version, read [Upgrading](#upgrading) first: a run that passed can fail.
 
 ## Requirements
 
 * MRI 3.3+
-* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes` and the advisory database bundler-audit downloads
+* git, for `-m`, `--changed`, the subcommands, trufflehog, shellcheck, hadolint, `smells`, `cassettes`, `escapes`, brakeman's comparison with the base and the advisory database bundler-audit downloads
 * bundler-audit needs a `Gemfile.lock`, and a run on the whole project fails without one.
 * for the [external tools](#external-tools), their binaries
 * a `.qlty/qlty.toml` in the project, for `smells` and `qlty`
@@ -74,6 +74,8 @@ Run `umarell` in the project's root directory, or give it one or more targets:
 | `umarell --strict` | the project, and fails when an external tool cannot run |
 
 A single folder counts as a project of its own, so `umarell lib` makes bundler-audit look for `lib/Gemfile.lock` and fail. To check the code in one folder, name the tools too: `umarell --only rubocop,reek lib`.
+
+`--only` and `--except` take the tool names that `umarell --help` lists, separated by commas. They do not go together.
 
 Add `-a` to let rubocop and erb_lint fix what they can. Without it, umarell never rewrites your files. With it, rubocop applies only the corrections it considers safe. Add `--verbose` as well to see what rubocop corrected.
 
@@ -136,7 +138,7 @@ On a terminal, every format but `json` adds two things that umarell leaves out o
 * `github` prints [GitHub annotations](docs/github-annotations.md), which show on the pull request's diff.
 * `compact` prints one line per finding.
 
-A `compact` line reads `file:line: (rule) message`, under the line of its tool. A `qlty` finding has no file, so its line starts with the rule. For the run in [Sample output](#sample-output):
+A `compact` line reads `file:line: (rule) message`, under the line of its tool. A bundler-audit or `cassettes` finding has no line number, and neither has a Qlty limit in `escapes`, so the line reads `file: (rule) message`. A `qlty` finding has no file either, so its line starts with the rule. For the run in [Sample output](#sample-output):
 
 ```
 ==> rubocop: failed in 1.5s
@@ -159,10 +161,10 @@ The opening line and the summary are those of a text run. `-q` and `--verbose` c
 With `-m`, `--changed`, a file or several targets, the tools get only the files they support. Three of them work on the whole project:
 
 * bundler-audit runs when `Gemfile.lock` is among the selected files, and is skipped otherwise.
-* brakeman scans the whole application and lists, one per line, the warnings located in the selected files, and those in a view when brakeman reports that a selected file renders it. It also lists the warnings in other files that the base does not have: what the change causes elsewhere, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`. For that it scans the base too, with the ignore file the base has, and only when the application has a warning outside the selected files. Without a base it compares nothing, and fails with `--strict`. `umarell --only brakeman` prints the full report, with every warning. A file brakeman cannot parse fails the run, selected or not.
+* brakeman scans the whole application and lists, one per line, the warnings in the selected files and those the change causes in other files. [What brakeman lists for a selection](#what-brakeman-lists-for-a-selection) has the rules.
 * qlty checks the whole project against its limits, because a change has to leave the project within them.
 
-When the change only deletes files, `-m` and `--changed` still run: brakeman and qlty check what the deletion leaves, and the tools that work on files are skipped.
+When the change only deletes files, `-m` and `--changed` still run: brakeman and qlty check what the deletion leaves, and the tools that work on files are skipped. `escapes` still runs when the deleted files include `.umarell.yml`.
 
 Whenever bundler-audit runs, it first updates its advisory database from GitHub. When the update fails, for example without a network connection, the run fails too.
 
@@ -172,6 +174,15 @@ On a whole project:
 * shellcheck and hadolint check only the files git tracks.
 * `cassettes` checks every cassette git does not ignore, tracked or not.
 * `smells` and `escapes` are skipped, because they compare the files you select with the base.
+
+#### What brakeman lists for a selection
+
+* The warnings located in the selected files, and those in a view when brakeman reports that a selected file renders it.
+* The warnings in other files that the base does not have. A change causes these elsewhere, for example through a `before_action` in `ApplicationController` or an entry removed from `config/brakeman.ignore`.
+
+To find the second kind umarell scans the base too, with the ignore file the base has, and only when the application has a warning outside the selected files. If there is such a warning and no base, umarell compares nothing and does not fail on it: `--verbose` prints how many warnings it left out. With `--strict` brakeman fails instead.
+
+A file brakeman cannot parse fails the run, selected or not. `umarell --only brakeman` prints the full report, with every warning.
 
 ### Options
 
@@ -209,7 +220,7 @@ Commands, each with its own --help:
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 * `130`: you stopped the run with ctrl-c.
 
-A skipped tool does not fail the run, and neither does an advisory one: `smells` and `escapes` print what they found and leave the exit status alone, and so does `cassettes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped.
+A skipped tool does not fail the run, and neither does an advisory one: `smells` and `escapes` print what they found and leave the exit status alone, and so does `cassettes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped. A tool with nothing to check is still skipped.
 
 The subcommands have [their own statuses](docs/specs.md).
 
@@ -249,7 +260,7 @@ These need nothing installed. Both are advisory, and `cassettes` can be set to f
 
 | Check | Looks for | Configuration file |
 | --- | --- | --- |
-| `cassettes` | credentials, cookies and failed recordings in VCR cassettes | none |
+| `cassettes` | credentials, cookies and failed recordings in VCR cassettes | `cassettes.advisory` in [`.umarell.yml`](docs/configuration.md#umarellyml) |
 | `escapes` | suppressions the selected files add since the base | none |
 
 ## Subcommands
@@ -263,7 +274,9 @@ Each needs some setup in the project first, which [Checking the specs](docs/spec
 
 ## Configuration
 
-Each tool reads its own file, named in the [tables above](#tools-included). When RuboCop finds none, umarell gives it one. An optional `.umarell.yml` holds the `qlty` limits, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) has the details.
+Each tool reads its own file, named in the [tables above](#tools-included). Umarell brings its own configuration for RuboCop when the project has none, and for reek when a Rails application has none.
+
+An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether `cassettes` can fail the run, the erb_lint cache, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) lists every key.
 
 ## CI
 
@@ -319,6 +332,30 @@ Before finishing a change, run `bundle exec umarell -m --format json`. Exit stat
 ```
 
 `--format json` prints one JSON document with each tool's status and offenses. [JSON output](docs/json-output.md) describes it, and has a Claude Code hook that runs umarell after every edit.
+
+## Upgrading
+
+The [changelog](CHANGELOG.md) lists every breaking change. The main ones are below. To leave a tool out, name it: `umarell --except trufflehog,shellcheck`.
+
+From 4.x to 5.0.0:
+
+* Under a selection of files, brakeman also fails on the warnings the change causes in other files.
+* `-m` and `--changed` run the tools when the change only deletes files.
+* `umarell mutations` runs in a project with minitest tests.
+* A project without a RuboCop configuration is also checked with rubocop-minitest.
+* zizmor also audits `.github/dependabot.yml` and the composite actions.
+* Brakeman takes its confidence level from `config/brakeman.yml` when the file sets one.
+* erb_lint follows the `glob` of `.erb_lint.yml`.
+
+From 3.x to 4.0.0:
+
+* A tool that passed prints nothing unless you add `--verbose`, and the summary is a table.
+* `umarell coverage` fails on a stale report.
+* With `-m`, `--changed`, a file or several targets, brakeman, qlty and bundler-audit can run too. [Which files each run checks](#which-files-each-run-checks) says when.
+
+From 2.x to 3.0.0:
+
+* Seven more tools run, so a project that passed may see new failures.
 
 ## Changelog
 

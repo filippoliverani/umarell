@@ -64,7 +64,7 @@ coverage  failed  0.8s
 * `0`: every changed line that can run was run, or nothing changed.
 * `1`: a changed line was not run, the report is missing, or the report is older than a changed Ruby file.
 
-By default undercover leaves out the files under `test`, `spec`, `db`, `config` and `vendor`.
+By default undercover leaves out the files under `test`, `spec`, `db`, `config` and `vendor`, and those named `*_test.rb` or `*_spec.rb`.
 
 The report is `coverage/coverage.json`, or the file [`coverage.report`](configuration.md#umarellyml) names in `.umarell.yml`.
 
@@ -151,7 +151,7 @@ $ umarell mutations lib/tally.rb
 mutations  skipped  no specs to run the mutants against
 ```
 
-Umarell runs the specs with `bundle exec rspec --fail-fast --order defined`, in a Rails application with a `test` folder with `bin/rails test --fail-fast`, and in another project with a `test` folder with `bundle exec minitest`, which needs minitest 6. [`mutations.command`](configuration.md#umarellyml) names another command. With minitest 5 use `bundle exec ruby -Itest -e 'ARGV.each { |file| require "./#{file}" }'`.
+[`mutations.command`](configuration.md#umarellyml) sets the command that runs the specs, and its description lists the default for each kind of project. The default for a minitest project without an `app` folder, `bundle exec minitest`, needs minitest 6. With minitest 5 set the command to `bundle exec ruby -Itest -e 'ARGV.each { |file| require "./#{file}" }'`.
 
 To run only the specs that reach each mutant, add this line after `SimpleCov.start`, ignore `coverage` in git too, and run the specs before the check:
 
