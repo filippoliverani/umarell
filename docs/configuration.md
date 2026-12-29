@@ -109,6 +109,8 @@ When git ignores `Gemfile.lock`, the base has none, and umarell scans the base w
 
 ## Biome
 
+Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise.
+
 Umarell runs `biome lint` on the `.js`, `.mjs`, `.cjs`, `.jsx`, `.ts`, `.mts`, `.cts`, `.tsx`, `.css` and `.scss` files git tracks, or on those among the selected files. It lists errors only, and an error fails the run. To make a warning count, set its rule to `error` in `biome.json`. `-a` passes `--write`, which applies the fixes Biome considers safe.
 
 Umarell needs Biome 2.3.0 or newer: an older one rejects `--css-parse-tailwind-directives` and the reporter umarell reads for `--format json`. Biome 2.3 skips `.scss` files without an error, so use 2.4.0 or newer to check them. Biome also skips a file larger than 1 MiB, and umarell does not show its warning. To check such a file, raise `files.maxSize` in `biome.json`.

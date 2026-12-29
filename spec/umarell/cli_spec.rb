@@ -1003,6 +1003,26 @@ describe Umarell::CLI do
       )
     end
 
+    it "runs the biome of the project's node_modules" do
+      install_locally('biome')
+      write_files('a.js' => '')
+      commit_all
+
+      run_cli(Umarell::Request.new)
+
+      expect(Umarell::Command).to have_received(:new)
+        .with(File.join(Dir.pwd, 'node_modules/.bin/biome'), include('a.js'), chdir: './')
+    end
+
+    it "runs the project's biome when none is on the PATH" do
+      allow(Umarell::Command).to receive(:installed?).and_return(false)
+      install_locally('biome')
+      write_files('a.js' => '')
+      commit_all
+
+      expect { run_cli(Umarell::Request.new(only: ['biome'])) }.to output(/^biome +passed/).to_stdout
+    end
+
     it 'follows a Biome configuration in a folder above the project' do
       write_files('biome.jsonc' => '{}', 'app/vendor/x.js' => '')
       commit_all
@@ -2151,6 +2171,12 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
       command_returning(results.fetch(name, success), *arguments, options)
     end
     described_class.new(tools, instance_double(Umarell::Arguments, parse: request)).run
+  end
+
+  # Puts an executable of that name where npm installs the project's own
+  def install_locally(name)
+    write_files("node_modules/.bin/#{name}" => '')
+    FileUtils.chmod('+x', "node_modules/.bin/#{name}")
   end
 
   def command_returning(result, *call)

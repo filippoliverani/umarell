@@ -27,6 +27,7 @@
 - bundler-audit reads `config/bundler-audit.yml`, the file Rails generates, when the project has no `.bundler-audit.yml`. It ignored that file, so an advisory listed there failed the run.
 - `escapes` reports lines added to `config/bundler-audit.yml`.
 - `escapes` reports `biome-ignore` comments.
+- Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. A project that has both gets the version its `package.json` pins.
 - Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
 - With `-m`, `--changed`, a file or several targets, actionlint and zizmor leave out a file in a subfolder of `.github/workflows`, as a whole-project run does. GitHub does not run those.
 

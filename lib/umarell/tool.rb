@@ -36,7 +36,7 @@ module Umarell
     # The tool's one command on these paths. A leading dash would make a path an option
     def command(request, paths)
       paths = paths.map { |path| path.start_with?('-') ? "./#{path}" : path }
-      Command.new(program, arguments(request) + paths, **command_options.call(request))
+      Command.new(program(request), arguments(request) + paths, **command_options.call(request))
     end
 
     def offenses(output)
@@ -61,15 +61,15 @@ module Umarell
     end
 
     def analyze(request, paths, &)
-      program
+      program(request)
       Outcome.run(self, analysis.call(self, request, paths, &))
     rescue CommandFailed => error
       Outcome.run(self, [error.result])
     end
 
     # What the row runs: its binary, or the command its name is. Raises when the binary is missing
-    def program
-      binary ? binary.program : name
+    def program(request)
+      binary ? binary.program(request.project) : name
     end
 
     def arguments(request)

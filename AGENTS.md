@@ -12,7 +12,7 @@ Reek runs on its defaults, with no `.reek.yml` and no `:reek:` comments. When it
 ## Code
 
 - Everything umarell knows about a bundled tool is one `Umarell::Tool` row in `lib/umarell/cli.rb`. A tool's JSON is parsed by one function in `lib/umarell/parsers.rb`, tested against a recorded fixture in `spec/fixtures/`.
-- A row holds the tool's flags, or names the `analysis` that runs it. An external tool's row names its binary and the URL of its install page in `binary`.
+- A row holds the tool's flags, or names the `analysis` that runs it. An external tool's row names its binary and the URL of its install page in `binary`, with `folder: Binary::NODE_MODULES` when npm installs it.
 - A row's `options` are what umarell needs to run the tool and read its output. A default the project's own configuration can express goes in `config_options`, a function that returns nothing when the project sets it.
 - A file pattern the tool's own configuration can set is read from that configuration in the row's function in `lib/umarell/targets.rb`, as `Targets.templates` does for erb_lint's `glob`.
 - A default no tool file can express is a key in `.umarell.yml`, with its default in `Config`.
