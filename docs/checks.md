@@ -55,7 +55,7 @@ escapes  advisory  0.0s
 
 It reports three kinds of suppression:
 
-* A comment: `rubocop:disable`, `rubocop:todo`, `:reek:`, `:nocov:`, `simplecov:disable`, `shellcheck disable=`, `hadolint ignore=`, `hadolint global ignore=`, `zizmor: ignore`, `erblint:disable`, `trufflehog:ignore`, `biome-ignore`, `herb:disable` or `herb:linter ignore`.
+* A comment: `rubocop:disable`, `rubocop:todo`, `:reek:`, `:nocov:`, `simplecov:disable`, `shellcheck disable=`, `hadolint ignore=`, `hadolint global ignore=`, `zizmor: ignore`, `erblint:disable`, `trufflehog:ignore`, `biome-ignore`, `herb:disable`, `herb:linter ignore` or `jscpd:ignore-start`. `trufflehog:ignore` and `jscpd:ignore-start` are listed wherever a line has them, also outside a comment. jscpd obeys its own there.
 * Lines added to `.rubocop_todo.yml`, `config/brakeman.ignore`, `.bundler-audit.yml` or `config/bundler-audit.yml`, comments aside.
 * A [Qlty limit](configuration.md#umarellyml) raised or removed in `.umarell.yml`. When `-m` or `--changed` selects a deleted `.umarell.yml`, its limits count as removed.
 

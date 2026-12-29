@@ -2030,12 +2030,13 @@ describe Umarell::CLI do
         // biome-ignore lint/suspicious/noDebugger: wanted
         <%# herb:disable html-tag-name-lowercase %>
         <%# herb:linter ignore %>
+        <%# jscpd:ignore-start %>
       TEXT
 
       expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') }).to eq(
         [[1, 'rubocop'], [2, 'reek'], [4, 'simplecov'], [5, 'shellcheck'], [6, 'hadolint'], [7, 'zizmor'],
          [8, 'erb_lint'], [9, 'trufflehog'], [10, 'simplecov'], [11, 'biome'], [12, 'herb'],
-         [13, 'herb']]
+         [13, 'herb'], [14, 'jscpd']]
       )
     end
 
@@ -2054,6 +2055,25 @@ describe Umarell::CLI do
 
       expect(offenses_of(request.with(files: ['new.txt'])).map { |offense| offense.values_at('line', 'rule') })
         .to eq([[1, 'biome'], [2, 'biome'], [4, 'biome'], [5, 'biome']])
+    end
+
+    it "lists jscpd's marker wherever jscpd obeys it" do
+      commit_all
+      write_files('new.txt' => <<~TEXT)
+        /* jscpd:ignore-start */
+        <!--jscpd:ignore-start-->
+        <p title="jscpd:ignore-start"></p>
+        /* jscpd:ignore-end */
+        /* JSCPD:IGNORE-START */
+        /* jscpd: ignore-start */
+        // see jscpd:ignore in the documentation
+      TEXT
+
+      offenses = offenses_of(request.with(files: ['new.txt']))
+
+      expect(offenses.map { |offense| offense.values_at('line', 'rule', 'message') }).to eq(
+        [[1, 'jscpd', 'jscpd:ignore-start'], [2, 'jscpd', 'jscpd:ignore-start'], [3, 'jscpd', 'jscpd:ignore-start']]
+      )
     end
 
     it 'reads a changed file that is not UTF-8' do

@@ -34,6 +34,7 @@
 - `escapes` reports lines added to `config/bundler-audit.yml`.
 - `escapes` reports `biome-ignore` comments.
 - `escapes` reports `herb:disable` and `herb:linter ignore` comments.
+- `escapes` reports `jscpd:ignore-start`, wherever a line has it.
 - Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. A project that has both gets the version its `package.json` pins.
 - Umarell's RuboCop configuration for a Rails application turns `Style/Documentation` off. A project with its own `.rubocop.yml` is not affected.
 - `smells` runs its Qlty and reek commands on the working tree and on the base at the same time, so it takes less time.
