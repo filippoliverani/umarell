@@ -11,9 +11,7 @@ module Umarell
   module Parsers
     module_function
 
-    def rubocop(output)
-      JSON.parse(output).fetch('files').flat_map { |file| rubocop_file(file) }
-    end
+    def rubocop(output) = JSON.parse(output).fetch('files').flat_map { |file| rubocop_file(file) }
 
     def rubocop_file(file)
       file.fetch('offenses').reject { |offense| offense['corrected'] }.map do |offense|

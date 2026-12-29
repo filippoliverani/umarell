@@ -36,9 +36,7 @@ module Umarell
 
     module_function
 
-    def files(pattern = '*')
-      ->(request) { Target.of(request.paths(pattern)) }
-    end
+    def files(pattern = '*') = ->(request) { Target.of(request.paths(pattern)) }
 
     # The files the project's glob names, matched as erb_lint does, or its default. Erb_lint globs inside a folder
     def templates(request)
@@ -69,15 +67,15 @@ module Umarell
     def project(request) = Target.of([request.project])
 
     # Bundler-audit reads the lockfile, so under a selection it runs when the lockfile is part of it
-    def locked_project(request)
-      return project(request) if request.whole_project? || relative(request.files).include?('Gemfile.lock')
+    def locked_project(request) = locked(request, 'Gemfile.lock')
 
-      Target.none('Gemfile.lock is not among the selected files')
+    def locked(request, lockfile)
+      return project(request) if request.whole_project? || relative(request.files).include?(lockfile)
+
+      Target.none("#{lockfile} is not among the selected files")
     end
 
-    def rails_app(request)
-      request.rails? ? project(request) : Target.none('not a Rails application: no app folder')
-    end
+    def rails_app(request) = request.rails? ? project(request) : Target.none('not a Rails application: no app folder')
 
     # A limit holds for the tree a change leaves, whatever files it touched
     def limited_project(request)
@@ -138,9 +136,7 @@ module Umarell
     end
 
     # Paths in the form git prints them, relative to the current directory
-    def relative(paths)
-      paths.map { |path| File.expand_path(path).delete_prefix("#{Dir.pwd}/") }
-    end
+    def relative(paths) = paths.map { |path| File.expand_path(path).delete_prefix("#{Dir.pwd}/") }
 
     # The files to scan for secrets: the selected ones, or on the whole project the ones changed since the base
     def secrets(request)
@@ -161,9 +157,7 @@ module Umarell
       Target.of(paths.reject { |path| path.end_with?('.dockerignore') })
     end
 
-    def web_sources(request)
-      Target.of(BiomeDefaults.paths(request, relative(request.files)))
-    end
+    def web_sources(request) = Target.of(BiomeDefaults.paths(request, relative(request.files)))
 
     def workflows(request) = Target.of(github_files(request, [WORKFLOWS]))
 
