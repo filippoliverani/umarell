@@ -13,15 +13,21 @@ const icon = await getImage({ src: ruby, width: 64, height: 64, format: "png" })
 const card = await getImage({ src: picture, width: 1200, height: 630, fit: "cover", format: "jpeg" });
 const cardUrl = new URL(card.src, Astro.site).href;
 const title = "Umarell: all-in-one quality gate for agent-written Ruby";
-const description = "One command runs up to 20 checks on the Ruby or Rails code your coding agent changed, lists the suppressions it added and exits 1 when a check fails.";
+const description = "One command runs RuboCop, Brakeman and up to 18 other checks on the Ruby or Rails code your coding agent changed, and lists the suppressions it added.";
 const pictureAlt = "An old man in a flat cap and a trench coat stands beside a Bologna portico, hands clasped behind his back, watching builders on scaffolding assemble a giant red ruby behind an orange safety fence.";
 const github = "https://github.com/filippoliverani/umarell";
 const rubygems = "https://rubygems.org/gems/umarell";
 const docs = `${github}/blob/main/docs`;
+const author = {
+  "@type": "Person",
+  name: "Filippo Liverani",
+  url: "https://filippoliverani.com/",
+  sameAs: ["https://github.com/filippoliverani", "https://www.linkedin.com/in/filippoliverani"],
+};
 const structuredData = {
   "@context": "https://schema.org",
   "@graph": [
-    { "@type": "WebSite", name: "Umarell", url: Astro.site },
+    { "@type": "WebSite", name: "Umarell", url: Astro.site, author },
     {
       "@type": "SoftwareApplication",
       name: "Umarell",
@@ -31,7 +37,7 @@ const structuredData = {
       applicationCategory: "DeveloperApplication",
       license: "https://opensource.org/licenses/MIT",
       offers: { "@type": "Offer", price: "0", priceCurrency: "USD" },
-      author: { "@type": "Person", name: "Filippo Liverani" },
+      author,
       sameAs: [github, rubygems],
     },
   ],
@@ -74,6 +80,7 @@ const checks = [
     <meta name="viewport" content="width=device-width, initial-scale=1" />
     <title>{title}</title>
     <meta name="description" content={description} />
+    <meta name="robots" content="max-image-preview:large" />
     <link rel="canonical" href={Astro.site} />
     <meta property="og:type" content="website" />
     <meta property="og:site_name" content="Umarell" />
@@ -258,7 +265,7 @@ const checks = [
     </main>
     <footer>
       <div class="wrap">
-        <p>MIT. Made by Filippo Liverani. <a href={github}>Source on GitHub</a>.</p>
+        <p>MIT. Made by <a href={author.url}>Filippo Liverani</a>. <a href={github}>Source on GitHub</a>.</p>
       </div>
     </footer>
   </body>
