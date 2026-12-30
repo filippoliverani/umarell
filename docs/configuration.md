@@ -134,6 +134,10 @@ Umarell does not keep a report when Brakeman could not read a file of the base, 
 
 When git ignores `Gemfile.lock`, the base has none, and umarell scans the base with the lockfile the project has now. A gem whose version changed there does not add a warning under a selection. `umarell --only brakeman` lists every warning on the lockfile.
 
+## actionlint and zizmor
+
+zizmor asks for `uses: $/path` where a workflow names an action or a workflow of its own repository. That is GitHub's syntax since July 2026. actionlint 1.7.12 rejects it, so umarell has actionlint ignore that one error. Use `$/` and both pass. actionlint then does not check the inputs and secrets of a reusable workflow called that way.
+
 ## Biome
 
 Umarell runs the `biome` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise.

@@ -1423,7 +1423,10 @@ describe Umarell::CLI do
 
       run_cli(Umarell::Request.new)
 
-      expect(Umarell::Command).to have_received(:new).with('actionlint', files, chdir: './')
+      expect(Umarell::Command).to have_received(:new).with(
+        'actionlint', ['-ignore', 'reusable workflow call "\$/', '-ignore', 'specifying action "\$/',
+                       *files], chdir: './'
+      )
       expect(Umarell::Command).to have_received(:new).with(
         'zizmor', ['--offline', '.github/actions/setup/action.yml', '.github/dependabot.yml', *files], chdir: './'
       )
@@ -1451,7 +1454,10 @@ describe Umarell::CLI do
 
       run_cli(Umarell::Request.new(files:, selection: :modified))
 
-      expect(Umarell::Command).to have_received(:new).with('actionlint', %w[.github/workflows/ci.yml], chdir: './')
+      expect(Umarell::Command).to have_received(:new).with(
+        'actionlint', ['-ignore', 'reusable workflow call "\$/', '-ignore', 'specifying action "\$/',
+                       '.github/workflows/ci.yml'], chdir: './'
+      )
     end
 
     it 'skips them when the project has no workflow' do

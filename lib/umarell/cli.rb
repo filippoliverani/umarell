@@ -72,9 +72,12 @@ module Umarell
              binary: Binary.new(name: 'hadolint', install_page: 'https://github.com/hadolint/hadolint#install'),
              command_options: IN_PROJECT, targets: Targets.method(:dockerfiles), json_options: %w[--format json],
              parser: Parsers.method(:hadolint)),
+    # GitHub's $/ form, which zizmor asks for, is an error to actionlint 1.7.12: drop both patterns when a release
+    # accepts it
     Tool.new(name: 'actionlint',
              binary: Binary.new(name: 'actionlint',
                                 install_page: 'https://github.com/rhysd/actionlint/blob/main/docs/install.md'),
+             options: ['-ignore', 'reusable workflow call "\$/', '-ignore', 'specifying action "\$/'],
              command_options: IN_PROJECT, targets: Targets.method(:workflows),
              json_options: ['-format', '{{json .}}'], parser: Parsers.method(:actionlint)),
     Tool.new(name: 'zizmor',

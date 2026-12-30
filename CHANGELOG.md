@@ -11,6 +11,7 @@
 - `cassettes` reports a credential header or URI parameter whose value holds anything beside the placeholder, such as `Bearer realsecret <FILTERED>`. It passed any value with a placeholder in it. `Basic`, `Bearer` or `Token` before the placeholder is still fine, and a cookie with several parts is reported until the whole header is filtered. With `cassettes.advisory: false` a run that passed can fail now.
 - In a project with a `vendor/bundle` folder, rubocop, reek and erb_lint get the hidden files at the top of the project again, so RuboCop reads `.irbrc` and `.pryrc`. They were left out with the hidden folders, and a run that passed can fail now.
 - rubocop, reek and erb_lint leave `tmp/mutants` out on a whole project. reek and erb_lint read every copy `umarell mutations` left there, which multiplied their findings by the number of workers.
+- actionlint no longer fails on `uses: $/...`, the form zizmor's `self-repository` audit asks for. The two tools rejected each other's spelling.
 
 ## [5.0.0] - 2026-12-30
 
