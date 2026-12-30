@@ -1929,6 +1929,22 @@ describe Umarell::CLI do
       expect { run_cli(request) }.to output(/^cassettes +passed/).to_stdout
     end
 
+    it 'lists a credential header that holds a secret beside a placeholder' do
+      write_cassette('spec/cassettes/a.yml', sent: { 'Authorization' => ['Bearer realsecret <FILTERED>'] })
+
+      expect { run_cli(request) }.to output(
+        include('(credential-header) request header Authorization is recorded, filter it')
+          .and(match(/\A(?!.*realsecret)/m))
+      ).to_stdout
+    end
+
+    it 'lists a URI parameter that holds a secret between two encoded placeholders' do
+      write_cassette('spec/cassettes/a.yml', uri: 'https://x.test/v1?api_key=%3CA%3Esecret%3CB%3E')
+
+      expect { run_cli(request) }
+        .to output(include('(credential-parameter) request URI parameter api_key is recorded')).to_stdout
+    end
+
     it 'reports a cassette it cannot load as plain data' do
       write_cassette('spec/cassettes/a.yml')
       tagged = File.read('spec/cassettes/a.yml').sub('response:', 'response: !ruby/hash:Hash')

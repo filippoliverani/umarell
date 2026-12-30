@@ -52,8 +52,9 @@ module Umarell
 
   # Headers and URI parameters that carry a credential, by name
   Interaction::CREDENTIAL = /\A(proxy-)?authorization\z|\Acookie\z|key|token|secret|signature/i
-  # What VCR's filter_sensitive_data leaves where the secret was, such as <API_KEY>, or %3CAPI_KEY%3E in a URI
-  Interaction::PLACEHOLDER = /(<|%3C)[^<>]+(>|%3E)/i
+  # A value that is one placeholder and nothing else, after the scheme of an Authorization header if there is one:
+  # <API_KEY>, as VCR's filter_sensitive_data leaves it, or %3CAPI_KEY%3E in a URI
+  Interaction::PLACEHOLDER = /\A(?:(?:basic|bearer|token) )?(?:<[^<>]+>|%3C(?:(?!%3[CE]).)+%3E)\z/i
 
   # Checks VCR cassettes for what should never be committed: credentials, cookies and failed recordings
   module Cassettes

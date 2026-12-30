@@ -1,5 +1,11 @@
 # Changelog
 
+## [5.1.0] - unreleased
+
+### Fixed
+
+- `cassettes` reports a credential header or URI parameter whose value holds anything beside the placeholder, such as `Bearer realsecret <FILTERED>`. It passed any value with a placeholder in it. `Basic`, `Bearer` or `Token` before the placeholder is still fine, and a cookie with several parts is reported until the whole header is filtered. With `cassettes.advisory: false` a run that passed can fail now.
+
 ## [5.0.0] - 2026-12-30
 
 ### Breaking

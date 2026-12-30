@@ -23,14 +23,14 @@ cassettes  advisory  0.0s
 
 | Rule | Reports |
 | --- | --- |
-| `credential-header` | a request header whose name says it carries a credential and whose value has no placeholder |
+| `credential-header` | a request header whose name says it carries a credential and whose value is not a placeholder |
 | `credential-parameter` | a query parameter of the request URI, by the same rule as a header |
 | `set-cookie` | a recorded `Set-Cookie` response header |
 | `status-0` | a response with status 0, a failed recording |
 | `no-interactions` | a cassette with no interactions |
 | `unreadable` | a file umarell cannot read as a cassette. It loads each one as plain data |
 
-A name says it carries a credential when it is `Authorization`, `Proxy-Authorization` or `Cookie`, or contains `key`, `token`, `secret` or `signature`. A placeholder is a `<PLACEHOLDER>` such as the one VCR's `filter_sensitive_data` writes. In a URI it can be encoded, as in `%3CPLACEHOLDER%3E`.
+A name says it carries a credential when it is `Authorization`, `Proxy-Authorization` or `Cookie`, or contains `key`, `token`, `secret` or `signature`. A value is filtered when the whole of it is one `<PLACEHOLDER>`, such as the one VCR's `filter_sensitive_data` writes, or `Basic`, `Bearer` or `Token` followed by one. `Bearer abc <TOKEN>` and `a=<A>; b=<B>` are reported, so filter the whole header there. In a URI the placeholder can be encoded, as in `%3CPLACEHOLDER%3E`.
 
 The rule goes by the name alone, so it also reports a parameter such as `page_token` or `sort_key`. The check does not look for credentials in the rest of the URI or in bodies. It never prints a value.
 
