@@ -69,7 +69,7 @@ The [subcommands](specs.md) print the same document with one entry in `tools`.
 
 ### Paths
 
-Run umarell from the project's root directory and every `file` is relative to it. In a project with a `vendor/bundle` folder, reek's paths start with `./` when it analyzes the whole project. With a folder as the target, as in `umarell some/app --format json`, the paths have two bases:
+Run umarell from the project's root directory and every `file` is relative to it. In a project with a `vendor/bundle` or a `tmp/mutants` folder, reek's paths start with `./` when it analyzes the whole project. With a folder as the target, as in `umarell some/app --format json`, the paths have two bases:
 
 * rubocop, erb_lint and reek: the current directory, as in `some/app/lib/a.rb`.
 * brakeman, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit, `cassettes` and `npm-lockfile`: the target, as in `lib/a.rb`.

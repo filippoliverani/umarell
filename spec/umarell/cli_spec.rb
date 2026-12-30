@@ -2802,14 +2802,27 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
       expect(Umarell::Command).to have_received(:new)
         .with('reek', contain_exactly('--force-exclusion', './lib', './vendor/engines',
-                                      './app.rb', './index.html.erb', './README.md'))
+                                      './app.rb', './index.html.erb', './README.md', './.rubocop.yml',
+                                      './.reek.yml'))
       expect(Umarell::Command).to have_received(:new)
         .with('erb_lint', contain_exactly('--allow-no-files', './lib', './vendor/engines',
                                           './index.html.erb'))
       expect(Umarell::Command).to have_received(:new)
         .with('rubocop', contain_exactly('--force-exclusion', '--only-recognized-file-types', './lib',
-                                         './vendor/engines', './app.rb', './index.html.erb', './README.md'))
+                                         './vendor/engines', './app.rb', './index.html.erb', './README.md',
+                                         './.rubocop.yml', './.reek.yml'))
       expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
+    end
+
+    it 'leaves the copies of umarell mutations out of what the file tools analyze' do
+      %w[lib tmp/mutants/1/lib tmp/cache].each { |folder| FileUtils.mkdir_p(folder) }
+      FileUtils.touch('app.rb')
+
+      run_cli(Umarell::Request.for('./'))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('reek', contain_exactly('--force-exclusion', './lib', './tmp/cache', './app.rb', './.rubocop.yml',
+                                      './.reek.yml'))
     end
 
     it 'keeps -w2 when config/brakeman.yml sets something else' do

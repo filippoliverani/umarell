@@ -44,19 +44,19 @@ module Umarell
     def templates(request)
       glob = ErbLintGlob.pattern
       return Target.of(request.paths(TEMPLATES)) unless glob
-      return Target.of(anchored_templates(request.project, glob)) if anchored?(request, glob)
+      return Target.of(anchored_templates(request, glob)) if anchored?(request, glob)
 
       Target.of(request.paths('*').select { |path| File.directory?(path) || template?(path, glob) })
     end
 
     # True when the project is handed over folder by folder, and the glob would not match inside each
-    def anchored?(request, glob) = request.whole_project? && request.vendored? && !glob.start_with?('**/')
+    def anchored?(request, glob) = request.whole_project? && request.left_out.any? && !glob.start_with?('**/')
 
     # The files themselves, because erb_lint applies a glob inside each folder it is given
-    def anchored_templates(project, glob)
-      gems = File.expand_path('vendor/bundle', project)
+    def anchored_templates(request, glob)
+      project = request.project
       paths = Dir.glob(glob, base: project).map { |path| File.expand_path(path, project) }
-      relative(paths.select { |path| File.file?(path) && !path.start_with?("#{gems}/") })
+      relative(paths.select { |path| File.file?(path) && !request.leaves_out?(path) })
     end
 
     def template?(path, glob)

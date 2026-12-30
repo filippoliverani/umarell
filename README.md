@@ -147,7 +147,7 @@ With GitHub Actions, add these steps after the checkout:
 - run: bundle exec umarell
 ```
 
-`bundler-cache: true` installs the gems into `vendor/bundle` inside the project. Umarell leaves that folder out of what rubocop, reek and erb_lint analyze, and brakeman skips `vendor` by itself, so there is nothing to exclude. A `glob` in `.erb_lint.yml` still decides which templates erb_lint reads. While `vendor/bundle` exists, those three tools also skip hidden files and folders at the top of the project, such as `.irbrc`.
+`bundler-cache: true` installs the gems into `vendor/bundle` inside the project. Umarell leaves that folder out of what rubocop, reek and erb_lint analyze, and brakeman skips `vendor` by itself, so there is nothing to exclude. A `glob` in `.erb_lint.yml` still decides which templates erb_lint reads. Umarell also leaves `tmp/mutants`, where `umarell mutations` keeps its copies, out of what the three analyze. While `vendor/bundle` or `tmp/mutants` exists, those three tools also skip hidden folders at the top of the project. Hidden files there, such as `.irbrc`, are still read.
 
 bundler-audit reads the `Gemfile.lock`, whether you commit it or setup-ruby generates it.
 
