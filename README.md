@@ -300,7 +300,7 @@ Commands, each with its own --help:
 * `1`: a tool reported offenses or failed, or umarell stopped before any tool started. It stops on an invalid option, an unknown tool name, options that do not go together, a target that does not exist, a `--base` git does not know, a mistake in [`.umarell.yml`](docs/configuration.md#umarellyml), and `-m` or `--changed` outside a git repository.
 * `130`: you stopped the run with ctrl-c.
 
-A skipped tool does not fail the run, and neither does an advisory one: `smells`, `specs` and jscpd print what they found and leave the exit status alone, and so do `cassettes` and `escapes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped. A tool with nothing to check is still skipped.
+A skipped tool does not fail the run, and neither does an advisory one: `smells`, `specs` and jscpd print what they found and leave the exit status alone, and so do `cassettes` and `escapes` unless [`.umarell.yml`](docs/configuration.md#umarellyml) says otherwise. With `--strict`, a tool that cannot run, because its binary, the git repository or the base is missing, fails instead of being skipped, unless the binary is what is missing and `.umarell.yml` marks the tool as optional. A tool with nothing to check is still skipped.
 
 An advisory tool fails the run when it cannot finish, for example because `.qlty/qlty.toml` is broken.
 
@@ -369,7 +369,7 @@ Each tool reads its own file, named in the [tables above](#tools-included). Wher
 * Tailwind 4 syntax for [biome](docs/configuration.md#biome), which also leaves `vendor/` out
 * the formats, the smallest block and the ignored files of [jscpd](docs/configuration.md#jscpd)
 
-An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether `cassettes` and `escapes` can fail the run, the erb_lint cache, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) lists every key.
+An optional `.umarell.yml` holds umarell's settings: the `qlty` limits, whether `cassettes` and `escapes` can fail the run, which external tools are optional, extra flags for a tool, the erb_lint cache, the report `umarell coverage` reads and the settings of `umarell mutations`. [Configuration](docs/configuration.md) lists every key.
 
 ## Upgrading
 

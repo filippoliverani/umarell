@@ -18,6 +18,10 @@ escapes:
   advisory: false
 erb_lint:
   cache: true
+jscpd:
+  optional: true
+brakeman:
+  arguments: ['--ensure-latest']
 coverage:
   report: tmp/coverage/coverage.json
 mutations:
@@ -33,6 +37,8 @@ mutations:
 * `cassettes.advisory`: `false` makes a `cassettes` finding fail the run. Default: `true`, which lists the findings and leaves the exit status alone.
 * `escapes.advisory`: `false` makes a suppression the change adds fail the run. Default: `true`, which lists the suppressions and leaves the exit status alone.
 * `erb_lint.cache`: `true` has erb_lint keep its results between whole-project runs. Default: `false`. [erb_lint](#erb_lint) says where the cache is and when a result in it can be wrong.
+* `<tool>.optional`: `true` skips the tool when its binary is not installed, or is too old, even with `--strict`. Default: `false`. For trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit, `smells`, `qlty` and jscpd. Where the binary is installed the tool runs as usual, which `--except` does not do.
+* `<tool>.arguments`: a list of flags umarell adds to the tool's command, for what the tool's own configuration file cannot set, such as Brakeman's `--ensure-latest`. Default: none. For bundler-audit, brakeman, rubocop, erb_lint, reek, trufflehog, shellcheck, hadolint, actionlint, zizmor, biome, herb-lint, npm-audit and jscpd. Umarell passes them as they are: a flag that changes what the tool prints can leave umarell unable to read it. `smells` does not pass reek's.
 * `coverage.report`: the file `umarell coverage` reads, the one undercover's SimpleCov formatter writes. Default: `coverage/coverage.json`. Set it when the project changes `SimpleCov.coverage_dir`. A relative path starts at the project's root directory. A `--simplecov` in a `.undercover` file does not change it.
 * `mutations.command`: the command that runs the specs in each sandbox. Default: `bundle exec rspec`, or in a project with a `test` folder and no `spec` folder `bin/rails test` when it has an `app` folder and `bundle exec minitest` when it has none. Umarell adds the spec files to it, and before them `--fail-fast --order defined` in an RSpec project and `--fail-fast` in a Rails application with a `test` folder.
 * `mutations.workers`: how many sandboxes run at the same time. Default: half the machine's cores, at least 1 and at most 8, or 1 in a project with an `app` folder. Set it to 1 when the specs share a database or a port: specs that run at the same time can disturb each other and give wrong verdicts.
@@ -105,7 +111,7 @@ With `erb_lint.cache: true` in `.umarell.yml`, a whole-project run without `-a` 
 
 The cache is off by default because erb_lint's key for a result leaves out the template's path. When a linter has an `exclude` or a setting that depends on the path, a template can get the result of an identical one elsewhere, or the one it had before it was moved, and pass with an offense. Turn the cache on only when no linter in `.erb_lint.yml` treats paths differently.
 
-A new cache starts when one of these changes: the lockfile, the Ruby version, `.erb_lint.yml`, a file it reaches through `inherit_from`, `require`, `config_file_path` or `better_html_config`, or a custom linter in `.erb_linters`. Umarell does not see these changes, and a result from before them can be stale:
+A new cache starts when one of these changes: the lockfile, the Ruby version, `erb_lint.arguments`, `.erb_lint.yml`, a file it reaches through `inherit_from`, `require`, `config_file_path` or `better_html_config`, or a custom linter in `.erb_linters`. Umarell does not see these changes, and a result from before them can be stale:
 
 * a file that one of the required Ruby files requires in turn
 * a file named in `inherit_from` by a glob or a URL
@@ -118,7 +124,7 @@ After one of them, delete the `umarell/erb_lint` folder. Umarell never removes o
 
 Umarell passes `-w2` unless `config/brakeman.yml` sets `:min_confidence:`, so by default Brakeman reports the warnings it has high or medium confidence in. In a project without that file, a `:min_confidence:` in `~/.brakeman/config.yml` counts too, or in `/etc/brakeman/config.yml` when your home folder has no such file. In the file 0 keeps high only, 1 is the default umarell brings and 2 adds the weak ones. Umarell also passes `-o /dev/stdout`, so it can read the report. Brakeman then does not write the files that `:output_files:` names in `config/brakeman.yml`.
 
-Brakeman reads `config/brakeman.yml` by itself. Put what narrows the scan there, such as `:only_files:` and `:skip_files:`. With no warning left outside the selected files, a run under `-m`, `--changed` or targets scans once and does not scan the base.
+Brakeman reads `config/brakeman.yml` by itself. Put what narrows the scan there, such as `:only_files:` and `:skip_files:`. `:ensure_latest:` has no effect there in Brakeman 8.1.1: pass `--ensure-latest` with `brakeman.arguments` in `.umarell.yml`. With no warning left outside the selected files, a run under `-m`, `--changed` or targets scans once and does not scan the base.
 
 Umarell keeps Brakeman's report on the base in `umarell/brakeman` under `$XDG_CACHE_HOME`, or under `~/.cache`, never in the project. The report holds the warnings with their code, and only your user can read the file. The next run that needs the base takes the report from there. Umarell scans the base again when one of these changes:
 
@@ -178,7 +184,7 @@ A pattern that starts with `!`, or one such as `!(a|b)`, has no effect on that c
 
 ## jscpd
 
-Umarell runs the `jscpd` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. It needs jscpd 5.5.0 or newer. An older one is skipped, or fails the run with `--strict`.
+Umarell runs the `jscpd` in the project's `node_modules/.bin` when there is one, and the one on the `PATH` otherwise. It needs jscpd 5.5.0 or newer. An older one is skipped, or fails the run with `--strict` unless `jscpd.optional` is `true`.
 
 jscpd runs when a selected file is a `.erb`, `.rhtml`, `.html`, `.htm`, `.xhtml`, `.css` or `.scss` file, or with any selected file when the project sets `format`.
 

@@ -13,7 +13,7 @@ module Umarell
   # Everything umarell knows about one bundled tool
   Tool = Data.define(
     :name, :options, :config_options, :command_options, :autofix_options, :json_options, :targets, :analysis,
-    :parser, :advisory, :binary, :summary
+    :parser, :advisory, :optional, :binary, :summary
   ) do
     def initialize(name:, **row)
       super(**self.class::DEFAULTS, name:, **row)
@@ -21,9 +21,12 @@ module Umarell
 
     alias_method :advisory?, :advisory
 
-    # The tool as the project's settings want it: an advisory one fails the run when they say so
+    # The tool as the project's settings want it: an advisory one fails the run when they say so, an optional one
+    # never does for want of its binary, and the arguments they give follow its own options
     def configured(config)
-      with(advisory: advisory && !config.failing.include?(name))
+      settings = config.tool(name)
+      with(advisory: advisory && settings.advisory, optional: settings.optional,
+           options: options + settings.arguments)
     end
 
     # What happened to this tool for the request, and how long it took. The block takes what its analysis says about
@@ -51,7 +54,8 @@ module Umarell
     def outcome(request, &)
       attempt(request, &)
     rescue Git::Error, MissingBinary => error
-      Outcome.public_send(request.strict? ? :failed : :skipped, self, error.message)
+      fails = request.strict? && !(optional && error.is_a?(MissingBinary))
+      Outcome.public_send(fails ? :failed : :skipped, self, error.message)
     end
 
     def attempt(request, &)
@@ -87,6 +91,6 @@ module Umarell
   Tool::DEFAULTS = {
     options: [], config_options: ->(_request) { [] }, command_options: ->(_request) { {} }, autofix_options: [],
     json_options: [], targets: Targets.files, analysis: Tool::COMMAND, parser: ->(_output) { [] }, advisory: false,
-    binary: nil, summary: ''
+    optional: false, binary: nil, summary: ''
   }.freeze
 end

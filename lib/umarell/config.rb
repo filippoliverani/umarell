@@ -32,8 +32,19 @@ module Umarell
     end
   end
 
+  # What .umarell.yml says about how umarell runs one tool
+  ToolSettings = Data.define(:advisory, :optional, :cache, :arguments) do
+    def self.parse(section)
+      new(**section.except('limits').transform_keys(&:to_sym))
+    end
+
+    def initialize(**settings)
+      super(advisory: true, optional: false, cache: false, arguments: [], **settings)
+    end
+  end
+
   # The settings a project commits in .umarell.yml, checked once here
-  Config = Data.define(:limits, :mutations, :failing, :coverage_report, :caching) do
+  Config = Data.define(:limits, :mutations, :coverage_report, :tools) do
     def self.load(project)
       path = File.join(project, self::FILE)
       File.exist?(path) ? parse(YAML.safe_load_file(path) || {}) : new
@@ -47,22 +58,20 @@ module Umarell
 
       new(limits: document.fetch('qlty', {}).fetch('limits', {}).transform_keys(&:to_sym),
           mutations: MutationSettings.parse(**document.fetch('mutations', {}).transform_keys(&:to_sym)),
-          failing: tools_with(document, 'advisory', false), caching: tools_with(document, 'cache', true),
+          tools: document.except('coverage', 'mutations').transform_values { |section| ToolSettings.parse(section) },
           **document.fetch('coverage', {}).transform_keys('report' => :coverage_report))
-    end
-
-    def self.tools_with(document, key, value)
-      document.select { |_tool, section| section[key] == value }.keys
     end
 
     def self.refuse(problem)
       abort "umarell: #{self::FILE}: #{problem}"
     end
 
-    def initialize(limits: {}, mutations: MutationSettings.new, failing: [], coverage_report: 'coverage/coverage.json',
-                   caching: [])
+    def initialize(limits: {}, mutations: MutationSettings.new, coverage_report: 'coverage/coverage.json', tools: {})
       super
     end
+
+    # The settings of the tool, the defaults when the project has none
+    def tool(name) = tools.fetch(name) { ToolSettings.new }
 
     def mutations_of(suite)
       mutations.running(suite)
@@ -109,16 +118,38 @@ module Umarell
   rescue ArgumentError
     false
   end)
+  # The keys each tool can have in .umarell.yml
+  class Config
+    # The tools that need a binary umarell does not install, in the order of the table
+    EXTERNAL = %w[trufflehog shellcheck hadolint actionlint zizmor biome herb-lint npm-audit smells qlty jscpd].freeze
+    # The tools umarell runs as one command, which can take more flags
+    COMMANDS = %w[bundler-audit brakeman rubocop erb_lint reek trufflehog shellcheck hadolint actionlint zizmor biome
+                  herb-lint npm-audit jscpd].freeze
+    LIMITS = Section.new(keys: %w[smells debt_minutes complexity_per_1000_lines].to_h { |limit| [limit, NUMBER] })
+    ARGUMENTS = Setting.new('a list of arguments', lambda do |value|
+      value.is_a?(Array) && value.all? { |argument| argument.is_a?(String) && !argument.empty? }
+    end)
+    # By key: the tools that can have it, and what it may be
+    KEYS = {
+      'limits' => [%w[qlty], LIMITS],
+      'advisory' => [%w[cassettes escapes], Setting.flag],
+      'cache' => [%w[erb_lint], Setting.flag],
+      'optional' => [EXTERNAL, Setting.flag],
+      'arguments' => [COMMANDS, ARGUMENTS]
+    }.freeze
+
+    def self.tool_sections
+      KEYS.values.flat_map(&:first).uniq.to_h { |tool| [tool, Section.new(keys: keys_of(tool))] }
+    end
+
+    def self.keys_of(tool)
+      KEYS.select { |_key, (tools, _setting)| tools.include?(tool) }.transform_values(&:last)
+    end
+  end
+
   Config::SCHEMA = Section.new(
     keys: {
-      'qlty' => Section.new(
-        keys: { 'limits' => Section.new(
-          keys: %w[smells debt_minutes complexity_per_1000_lines].to_h { |limit| [limit, Config::NUMBER] }
-        ) }
-      ),
-      'cassettes' => Section.new(keys: { 'advisory' => Setting.flag }),
-      'escapes' => Section.new(keys: { 'advisory' => Setting.flag }),
-      'erb_lint' => Section.new(keys: { 'cache' => Setting.flag }),
+      **Config.tool_sections,
       'coverage' => Section.new(
         keys: { 'report' => Setting.new('a path', ->(value) { value.is_a?(String) && !value.strip.empty? }) }
       ),

@@ -7,9 +7,10 @@ module Umarell
   module BrakemanDefaults
     module_function
 
-    # A flag wins over the file, so there is none when the file sets the level
+    # A flag wins over the file, so -w2 stays out when the file sets the level. -q is then there only to follow the
+    # arguments of .umarell.yml: --ensure-latest takes what comes next as its number of days, the path too
     def options(request)
-      settings(request.project).key?(:min_confidence) ? [] : ['-w2']
+      settings(request.project).key?(:min_confidence) ? ['-q'] : ['-w2']
     end
 
     def settings(project)

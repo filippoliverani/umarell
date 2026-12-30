@@ -662,7 +662,7 @@ describe Umarell::CLI do
       expect(Umarell::Command).to have_received(:new)
         .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 -f json ./])
       expect(Umarell::Command).to have_received(:new)
-        .with('brakeman', ['-q', '--no-pager', '--no-summary', '-o', '/dev/stdout', '-f', 'json',
+        .with('brakeman', ['-q', '--no-pager', '--no-summary', '-o', '/dev/stdout', '-q', '-f', 'json',
                            a_string_including('umarell-base')])
     end
 
@@ -1009,6 +1009,15 @@ describe Umarell::CLI do
       expect(status).to eq(1)
     end
 
+    it 'skips it when strict and .umarell.yml says it is optional' do
+      write_files('a_script' => "#!/bin/sh\n", '.umarell.yml' => "shellcheck:\n  optional: true\n")
+      status = nil
+
+      expect { status = run_cli(Umarell::Request.for('./', **selection, strict: true)) }
+        .to output(/^shellcheck  skipped  shellcheck is not installed: /).to_stdout
+      expect(status).to eq(0)
+    end
+
     it 'skips it when it has nothing to check, even when strict' do
       write_files('a.rb' => "puts 1\n")
       status = nil
@@ -1302,6 +1311,15 @@ describe Umarell::CLI do
         .with('herb-lint', %w[--log-level error app/views/a.html.erb], chdir: './')
     end
 
+    it 'keeps the arguments of .umarell.yml for herb-lint' do
+      write_files('.umarell.yml' => "herb-lint:\n  arguments: ['--no-color']\n")
+
+      run_cli(Umarell::Request.for('./', files: ['app/views/a.html.erb'], selection: :targets))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('herb-lint', %w[--no-color --log-level error app/views/a.html.erb], chdir: './')
+    end
+
     it 'skips herb-lint when every selected template is excluded' do
       write_files('.herb.yml' => "linter:\n  exclude: ['app/views/admin/**/*']\n")
 
@@ -1497,6 +1515,28 @@ describe Umarell::CLI do
       write_files('.umarell.yml' => "coverage:\n  report: [a]\n")
 
       expect { Umarell::Request.for('./') }.to abort_with(/report is not a path/)
+    end
+
+    it 'aborts on optional under a tool that needs no binary' do
+      write_files('.umarell.yml' => "rubocop:\n  optional: true\n")
+
+      expect { Umarell::Request.for('./') }.to abort_with(/unknown key/)
+    end
+
+    it 'names the tools that can be optional as the table does' do
+      expect(Umarell::Config::EXTERNAL).to eq(Umarell::TOOLS.select(&:binary).map(&:name))
+    end
+
+    it 'names the tools that take arguments as the table does' do
+      own_checks = Umarell::TOOLS.select { |tool| tool.parser == Umarell::Tool::DEFAULTS[:parser] }
+
+      expect(Umarell::Config::COMMANDS).to eq((Umarell::TOOLS - own_checks).map(&:name))
+    end
+
+    it 'aborts on arguments that are not a list' do
+      write_files('.umarell.yml' => "brakeman:\n  arguments: --ensure-latest\n")
+
+      expect { Umarell::Request.for('./') }.to abort_with(/arguments is not a list of arguments/)
     end
 
     it 'aborts on a file it cannot read' do
@@ -2840,6 +2880,26 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
         .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout -w2 ./])
     end
 
+    it 'adds the arguments .umarell.yml gives a tool to its command' do
+      FileUtils.mkdir('app')
+      write_files('.umarell.yml' => "brakeman:\n  arguments: ['--ensure-latest']\n")
+
+      run_cli(Umarell::Request.for('./'))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout --ensure-latest -w2 ./])
+    end
+
+    it "keeps an argument of .umarell.yml that can take a value away from brakeman's path" do
+      write_files('.umarell.yml' => "brakeman:\n  arguments: ['--ensure-latest']\n",
+                  'app/a.rb' => '', 'config/brakeman.yml' => ":min_confidence: 1\n")
+
+      run_cli(Umarell::Request.for('./'))
+
+      expect(Umarell::Command).to have_received(:new)
+        .with('brakeman', %w[-q --no-pager --no-summary -o /dev/stdout --ensure-latest -q ./])
+    end
+
     it 'leaves the vendored gems out of a glob that reaches them' do
       vendor_gems_and_set_glob('{app,vendor}/**/*.erb')
 
@@ -2889,6 +2949,17 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
 
       expect { write_files('.rubocop_todo.yml' => "Style/StringLiterals:\n  Enabled: false\n") }
         .to(change { erb_lint_arguments[3] })
+    end
+
+    it "moves erb_lint's cache when its arguments in .umarell.yml change" do
+      write_files('.umarell.yml' => "erb_lint:\n  cache: true\n")
+      folder = erb_lint_arguments.last(2).first
+      write_files('.umarell.yml' => "erb_lint:\n  cache: true\n  arguments: ['--disable-inline-configs']\n")
+
+      expect(erb_lint_arguments).to match(
+        ['--allow-no-files', '--disable-inline-configs', '--cache', '--cache-dir',
+         satisfy { |path| path.include?('/umarell/erb_lint/') && path != folder }, './']
+      )
     end
 
     it 'runs erb_lint without its cache when the cache folder cannot be written' do

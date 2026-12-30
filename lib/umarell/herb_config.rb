@@ -25,7 +25,7 @@ module Umarell
 
     # The row as it runs for a root. From a folder below its root herb-lint prints wrong file names
     def in_root(tool, root)
-      row = tool.with(options: options(root))
+      row = tool.with(options: tool.options + options(root))
       root.project? ? row : row.with(command_options: ->(_request) { { chdir: root.folder } })
     end
 

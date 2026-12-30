@@ -17,17 +17,18 @@ module Umarell
     # Only when .umarell.yml asks for it. None with -a, which erb_lint refuses, nor on a selection: a run drops
     # every result it did not need. None either when the folder cannot be made, where erb_lint would fail
     def options(request)
-      return [] unless request.config.caching.include?('erb_lint') && request.whole_project? && !request.autofix?
+      return [] unless request.config.tool('erb_lint').cache && request.whole_project? && !request.autofix?
 
-      folder = CacheFolder.path('erb_lint', inputs(request.project))
+      folder = CacheFolder.path('erb_lint', inputs(request))
       FileUtils.mkdir_p(folder)
       ['--cache', '--cache-dir', folder]
     rescue SystemCallError, ArgumentError
       []
     end
 
-    def inputs(project)
-      [File.expand_path(project), Dir.pwd, RUBY_DESCRIPTION, *files.flat_map { |path| [path, File.binread(path)] }]
+    def inputs(request)
+      [File.expand_path(request.project), Dir.pwd, RUBY_DESCRIPTION, *request.config.tool('erb_lint').arguments,
+       *files.flat_map { |path| [path, File.binread(path)] }]
     end
 
     # The files besides the templates that decide what erb_lint finds

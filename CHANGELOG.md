@@ -2,6 +2,11 @@
 
 ## [5.1.0] - unreleased
 
+### Added
+
+- `<tool>.optional: true` in `.umarell.yml` skips an external tool when its binary is not installed, or is too old, even with `--strict`. A new external tool no longer has to break `--strict` on a machine without it. Where the binary is installed the tool runs as usual.
+- `<tool>.arguments` in `.umarell.yml` is a list of flags umarell adds to the tool's command, for what the tool's own configuration file cannot set, such as Brakeman's `--ensure-latest`. A flag that changes what the tool prints can leave umarell unable to read it. [Configuration](docs/configuration.md#umarellyml) lists the tools that take each key.
+
 ### Changed
 
 - On a project with no `.reek.yml`, reek and `smells` accept `e` as a variable name, the name RuboCop's default wants for a rescued exception. A project without an `app` folder gets umarell's reek configuration for it. It kept reek's defaults.
