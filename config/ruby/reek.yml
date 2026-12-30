@@ -1,0 +1,7 @@
+# What umarell gives reek on a project that has no .reek.yml
+detectors:
+  UncommunicativeVariableName:
+    # RuboCop's default for a rescued exception. Setting accept replaces reek's own, so _ is repeated
+    accept:
+      - "/^_$/"
+      - "/^e$/"

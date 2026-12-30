@@ -2922,12 +2922,13 @@ lib/tally.rb:3 revert 1-line hunk: SURVIVED\nMutants: 1, survived: 1, unproven: 
       expect(Umarell::Command).to have_received(:new).with('bundler-audit', %w[check --update ./])
     end
 
-    it 'leaves reek on its defaults outside Rails' do
+    it "runs reek with umarell's config outside Rails when the project has none" do
       FileUtils.rm('.reek.yml')
 
       run_cli(Umarell::Request.new)
 
-      expect(Umarell::Command).to have_received(:new).with('reek', %w[--force-exclusion ./])
+      expect(Umarell::Command).to have_received(:new)
+        .with('reek', ['--force-exclusion', '--config', end_with('/config/ruby/reek.yml'), './'])
     end
 
     it "runs rubocop with umarell's config when the project has none" do

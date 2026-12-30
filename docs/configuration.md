@@ -70,7 +70,9 @@ When the project has its own configuration, name the plugins you want under `plu
 
 ## reek
 
-When the project has an `app` folder and reek finds no `.reek.yml` in the current directory, above it or in your home folder, umarell gives it [its own](../config/rails/reek.yml). It turns off the detectors that report how Rails code is usually written:
+When reek finds no `.reek.yml` in the current directory, above it or in your home folder, umarell gives it its own: [one for a Rails application](../config/rails/reek.yml), a project with an `app` folder, and [one for any other project](../config/ruby/reek.yml). Both accept `e` as a variable name, because RuboCop's default wants a rescued exception named `e` and reek's default rejects every one-letter name.
+
+The one for a Rails application also turns off the detectors that report how Rails code is usually written:
 
 * `IrresponsibleModule`: controllers and models rarely carry a class comment.
 * `DuplicateMethodCall`: `params[:id]` twice in an action is not a smell.
@@ -79,9 +81,11 @@ When the project has an `app` folder and reek finds no `.reek.yml` in the curren
 * `MissingSafeMethod`: a method such as `publish!` often has no `publish` beside it.
 * `InstanceVariableAssumption`, in `app/controllers` only: a `before_action` sets the variable.
 
-The file also leaves out `db` and `config`, but only when you run umarell from the project's root directory. `smells` uses the same file.
+It also leaves out `db` and `config`, but only when you run umarell from the project's root directory. `smells` uses the same file as reek.
 
-A project without an `app` folder keeps reek's defaults.
+A project with its own `.reek.yml` keeps what the file says. To settle the two tools there, add `"/^e$/"` to `accept` under `UncommunicativeVariableName`, or set `PreferredName: error` under `Naming/RescuedExceptionsVariableName` in `.rubocop.yml`. An `accept` replaces reek's own list, so keep `"/^_$/"` in it.
+
+When you adopt umarell on a project with many smells, `bundle exec reek --todo .` writes a `.reek.yml` that leaves today's smells out class by class, so reek fails only on new ones. That file replaces the configuration umarell brings. To keep what it sets, copy its settings from the file linked above into the new one: the `accept` list, and for a Rails application also the other `detectors`, `directories` and `exclude_paths`. When both files name a detector, put the settings of both under that one key. `--except reek` leaves the tool out. `smells` lists what a change adds either way.
 
 ## smells
 

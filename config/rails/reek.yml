@@ -10,6 +10,11 @@ detectors:
     enabled: false
   MissingSafeMethod:
     enabled: false
+  UncommunicativeVariableName:
+    # RuboCop's default for a rescued exception. Setting accept replaces reek's own, so _ is repeated
+    accept:
+      - "/^_$/"
+      - "/^e$/"
 directories:
   # Not "app/controllers": reek anchors a key without a star at the start of the path, and misses ./app/controllers
   "**app/controllers**":

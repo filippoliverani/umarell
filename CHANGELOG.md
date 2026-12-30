@@ -2,6 +2,10 @@
 
 ## [5.1.0] - unreleased
 
+### Changed
+
+- On a project with no `.reek.yml`, reek and `smells` accept `e` as a variable name, the name RuboCop's default wants for a rescued exception. A project without an `app` folder gets umarell's reek configuration for it. It kept reek's defaults.
+
 ### Fixed
 
 - `cassettes` reports a credential header or URI parameter whose value holds anything beside the placeholder, such as `Bearer realsecret <FILTERED>`. It passed any value with a placeholder in it. `Basic`, `Bearer` or `Token` before the placeholder is still fine, and a cookie with several parts is reported until the whole header is filtered. With `cassettes.advisory: false` a run that passed can fail now.

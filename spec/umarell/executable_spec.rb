@@ -103,6 +103,25 @@ describe 'umarell executable' do
       expect(offenses('--only', 'reek')).to eq([['./app/controllers/posts_controller.rb', 'ControlParameter']])
     end
 
+    it 'lets reek accept the name RuboCop wants for a rescued exception' do
+      File.write('a.rb', <<~RUBY)
+        # A thing
+        class Thing
+          def run(list)
+            list.each(&:go)
+          rescue StandardError => e
+            warn e
+            x = list
+            x
+          end
+        end
+      RUBY
+
+      expect(offenses('--only', 'reek')).to eq([['a.rb', 'UncommunicativeVariableName']])
+      FileUtils.mkdir('app')
+      expect(offenses('--only', 'reek')).to eq([['a.rb', 'UncommunicativeVariableName']])
+    end
+
     def rubocop_offenses(extra = {})
       offenses('-m', '--only', 'rubocop', extra:)
     end

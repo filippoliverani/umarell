@@ -364,7 +364,7 @@ Each needs some setup in the project first, which [Checking the specs](docs/spec
 
 Each tool reads its own file, named in the [tables above](#tools-included). Where the project says nothing, umarell brings its own settings:
 
-* a configuration for [RuboCop](docs/configuration.md#rubocop), and one for [reek](docs/configuration.md#reek) in a Rails application
+* a configuration for [RuboCop](docs/configuration.md#rubocop), and one for [reek](docs/configuration.md#reek)
 * the confidence level of [brakeman](docs/configuration.md#brakeman)
 * Tailwind 4 syntax for [biome](docs/configuration.md#biome), which also leaves `vendor/` out
 * the formats, the smallest block and the ignored files of [jscpd](docs/configuration.md#jscpd)
